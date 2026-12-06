@@ -1,0 +1,275 @@
+#![forbid(unsafe_code)]
+
+use std::collections::VecDeque;
+
+pub const MAX_MASK_SIZE: usize = 96;
+
+#[derive(Debug)]
+pub struct Mask {
+    w: usize,
+    h: usize,
+    open: Vec<bool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    ThreeWay,
+    T,
+    FourWay,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Junction {
+    pub kind: Kind,
+    pub center: (usize, usize),
+    pub exits: Vec<(usize, usize)>,
+}
+
+impl Mask {
+    /// ASCII grid: '.' is walkable; '#' is not. '#' does not mean inaccessible
+    /// in a real venue; this is a geometry-only input from a future vision stage.
+    pub fn parse(input: &str) -> Result<Self, &'static str> {
+        let lines: Vec<_> = input
+            .trim()
+            .lines()
+            .map(|line| line.trim_end_matches('\r'))
+            .collect();
+        let h = lines.len();
+        let w = lines.first().map_or(0, |row| row.len());
+        if !(15..=MAX_MASK_SIZE).contains(&w)
+            || !(15..=MAX_MASK_SIZE).contains(&h)
+            || lines.iter().any(|row| row.len() != w)
+        {
+            return Err("Expected a rectangular 15–96 cell ASCII mask.");
+        }
+        let open = lines
+            .into_iter()
+            .flat_map(str::bytes)
+            .map(|p| match p {
+                b'.' => Ok(true),
+                b'#' => Ok(false),
+                _ => Err("Only '.' and '#' are valid mask cells."),
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self { w, h, open })
+    }
+
+    fn at(&self, x: usize, y: usize) -> bool {
+        self.open[y * self.w + x]
+    }
+
+    fn ring(x: usize, y: usize, r: usize) -> Vec<(usize, usize)> {
+        let mut p = Vec::with_capacity(r * 8);
+        for dx in x - r..x + r {
+            p.push((dx, y - r));
+        }
+        for dy in y - r..y + r {
+            p.push((x + r, dy));
+        }
+        for dx in (x - r + 1..=x + r).rev() {
+            p.push((dx, y + r));
+        }
+        for dy in (y - r + 1..=y + r).rev() {
+            p.push((x - r, dy));
+        }
+        p
+    }
+
+    fn exits(&self, x: usize, y: usize, r: usize) -> Vec<(usize, usize)> {
+        let side = 2 * r + 1;
+        let (left, top) = (x - r, y - r);
+        let mut reached = vec![false; side * side];
+        let index = |px, py| (py - top) * side + (px - left);
+        let mut queue = VecDeque::from([(x, y)]);
+        reached[index(x, y)] = true;
+        while let Some((px, py)) = queue.pop_front() {
+            for (nx, ny) in [(px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1)] {
+                if nx < left || nx > x + r || ny < top || ny > y + r {
+                    continue;
+                }
+                let i = index(nx, ny);
+                if !reached[i] && self.at(nx, ny) {
+                    reached[i] = true;
+                    queue.push_back((nx, ny));
+                }
+            }
+        }
+        let ring = Self::ring(x, y, r);
+        let Some(start) = ring.iter().position(|&(px, py)| !reached[index(px, py)]) else {
+            return Vec::new();
+        };
+        let mut exits = Vec::new();
+        let mut run = Vec::new();
+        for n in 1..=ring.len() {
+            let (px, py) = ring[(start + n) % ring.len()];
+            if reached[index(px, py)] {
+                run.push((px, py));
+            } else {
+                if (2..=r).contains(&run.len()) {
+                    exits.push(run[run.len() / 2]);
+                }
+                run.clear();
+            }
+        }
+        exits
+    }
+
+    /// The geometry walkout classifier assumes a roughly top-down image of a
+    /// single narrow-aisle junction with a border of context. It abstains for
+    /// missing or unstable branches; it is not a public-safety system.
+    pub fn detect(&self) -> Option<Junction> {
+        let r = ((self.w.min(self.h) - 2) / 3).clamp(5, 12);
+        let mut best: Option<(usize, Junction)> = None;
+        for y in r + 1..self.h - r - 1 {
+            for x in r + 1..self.w - r - 1 {
+                if !self.at(x, y) {
+                    continue;
+                }
+                let inner = self.exits(x, y, r - 2);
+                if !(3..=4).contains(&inner.len()) {
+                    continue;
+                }
+                let exits = self.exits(x, y, r);
+                if inner.len() != exits.len() {
+                    continue;
+                }
+                let angles = |ps: &[(usize, usize)]| {
+                    ps.iter()
+                        .map(|&(i, j)| (j as f64 - y as f64).atan2(i as f64 - x as f64))
+                        .collect::<Vec<_>>()
+                };
+                let angle_dist = |a: f64, b: f64| {
+                    ((a - b + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+                        - std::f64::consts::PI)
+                        .abs()
+                };
+                let outer_angles = angles(&exits);
+                let inner_angles = angles(&inner);
+                if !outer_angles.iter().all(|&a| {
+                    inner_angles
+                        .iter()
+                        .filter(|&&b| angle_dist(a, b) < 0.4)
+                        .count()
+                        == 1
+                }) || !inner_angles.iter().all(|&a| {
+                    outer_angles
+                        .iter()
+                        .filter(|&&b| angle_dist(a, b) < 0.4)
+                        .count()
+                        == 1
+                }) {
+                    continue;
+                }
+                let through = outer_angles.iter().enumerate().any(|(i, &a)| {
+                    outer_angles[i + 1..]
+                        .iter()
+                        .any(|&b| angle_dist(a, b) > 2.7)
+                });
+                let kind = if exits.len() == 4 {
+                    Kind::FourWay
+                } else if through {
+                    Kind::T
+                } else {
+                    Kind::ThreeWay
+                };
+                let score = (2 * x + 1).abs_diff(self.w) + (2 * y + 1).abs_diff(self.h);
+                if best.as_ref().map_or(true, |(old, _)| score < *old) {
+                    best = Some((
+                        score,
+                        Junction {
+                            kind,
+                            center: (x, y),
+                            exits,
+                        },
+                    ));
+                }
+            }
+        }
+        best.map(|(_, j)| j)
+    }
+}
+
+pub fn demo_mask(layout: &str) -> String {
+    (0..35)
+        .map(|y| {
+            (0..35)
+                .map(|x| {
+                    let horizontal = (15..=19).contains(&y);
+                    let vertical = (15..=19).contains(&x);
+                    let open = match layout {
+                        "cross" => horizontal || vertical,
+                        "tee" => horizontal || vertical && y >= 17,
+                        "straight" => horizontal,
+                        _ => true,
+                    };
+                    if open {
+                        '.'
+                    } else {
+                        '#'
+                    }
+                })
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Fail closed. A crowd count is comparable only for zones of similar size
+/// or after normalising it. Never recommend routes from detector output alone.
+pub fn route(counts: &[u32], allowed: &[bool], fresh: bool) -> Option<usize> {
+    if !fresh || counts.len() != allowed.len() {
+        return None;
+    }
+    let mut candidates = counts
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|&(i, _)| allowed[i])
+        .collect::<Vec<_>>();
+    candidates.sort_unstable_by_key(|&(_, count)| count);
+    match candidates.as_slice() {
+        [(i, a), (_, b), ..] if b.saturating_sub(*a) >= 3 => Some(*i),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn recognises_t_and_cross_without_map() {
+        assert_eq!(
+            Mask::parse(&demo_mask("tee"))
+                .unwrap()
+                .detect()
+                .unwrap()
+                .kind,
+            Kind::T
+        );
+        assert_eq!(
+            Mask::parse(&demo_mask("cross"))
+                .unwrap()
+                .detect()
+                .unwrap()
+                .kind,
+            Kind::FourWay
+        );
+    }
+    #[test]
+    fn does_not_invent_branches() {
+        for layout in ["straight", "open"] {
+            assert!(Mask::parse(&demo_mask(layout)).unwrap().detect().is_none());
+        }
+    }
+    #[test]
+    fn validates_shape() {
+        assert!(Mask::parse("##\n###").is_err());
+    }
+    #[test]
+    fn fails_closed() {
+        assert_eq!(route(&[15, 4, 0], &[true, true, false], true), Some(1));
+        assert_eq!(route(&[15, 4], &[true, true], false), None);
+        assert_eq!(route(&[5, 4], &[true, true], true), None);
+        assert_eq!(route(&[15, 4], &[true, false], true), None);
+    }
+}

@@ -1,0 +1,128 @@
+[
+  {
+    "site": "Puutarhakatu",
+    "date": "2026-11-25",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 181,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  },
+  {
+    "site": "Kuninkaankatu",
+    "date": "2026-11-25",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 950,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  },
+  {
+    "site": "Puutarhakatu",
+    "date": "2026-11-25",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 0,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  },
+  {
+    "site": "Puutarhakatu",
+    "date": "2026-11-25",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 192,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  },
+  {
+    "site": "Työmaasilta",
+    "date": "2026-08-20",
+    "method": "Ecocounter_siirrettävä",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": null,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  },
+  {
+    "site": "Aleksis Kiven katu",
+    "date": "2026-06-24",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 474,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  },
+  {
+    "site": "Aleksis Kiven katu",
+    "date": "2026-06-24",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 1,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  },
+  {
+    "site": "Aleksis Kiven katu",
+    "date": "2026-06-24",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 229,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  },
+  {
+    "site": "Kauppakatu",
+    "date": "2026-06-11",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 152,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  },
+  {
+    "site": "Kauppakatu",
+    "date": "2026-06-11",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 5,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  },
+  {
+    "site": "Kauppakatu",
+    "date": "2026-06-11",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 216,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  },
+  {
+    "site": "Kehräsaarensilta",
+    "date": "2026-06-09",
+    "method": "Ecocounter_kiinteä",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": null,
+    "daily_pedestrians": null,
+    "flagged_outdated": true
+  },
+  {
+    "site": "Kuninkaankatu",
+    "date": "2026-06-04",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 639,
+    "daily_pedestrians": null,
+    "flagged_outdated": true
+  },
+  {
+    "site": "Kuninkaankatu",
+    "date": "2026-06-04",
+    "method": "Käsinlaskenta",
+    "morning_pedestrians": null,
+    "afternoon_pedestrians": 145,
+    "daily_pedestrians": null,
+    "flagged_outdated": false
+  }
+]
