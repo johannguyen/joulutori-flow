@@ -12,10 +12,12 @@ cargo run --locked
 Open <http://127.0.0.1:7878>. The server only listens on loopback. The visitor sign is a browser preview intended for a dedicated display; no LED hardware is connected yet.
 
 1. Select the T, four-way, or straight control fixture. Detection needs no map or camera-placement data.
-2. Optionally upload a map image, mark a camera location and set its heading. This prototype keeps the map and its marker in the browser tab only.
+2. The admin panel opens on the bundled official 2026 market map, even offline. Use **Venue map** to switch to a custom image. You can mark a camera and set its heading on either map; each map keeps its own marker until the tab reloads.
 3. Approve two comparable routes to the same destination and adjust the simulated counts. Uncheck data freshness to see the sign return to neutral.
 
 ## Data boundary
+
+- Default map: [official 2026 Tampere Christmas Market map](https://joulutori.tampere.fi/uploads/sites/83/2026/11/b163e4c3-joulutori-kartta-aito-saunan-kohtaamispaikka.pdf#page=1), bundled as a WebP rendering of page 1. It is an admin reference image, not an input to automatic junction detection.
 
 - Real input verified: City of Tampere [pedestrian and bicycle counts, WFS](https://data.tampere.fi/data/en_GB/dataset/tampereen-jalankulun-ja-pyorailyn-liikennemaaria), CC BY 4.0. The sample in `data/tampere_counts.json` contains 14 selected nearby records from December 6, 2026's query, with translated column names and no extrapolation. Source layer: `liikenneverkot:liikennemaarat_jalankulku_pyoraily_counter_point_TM35`. Query bounding box (CRS84): 23.757,61.496,23.765,61.500, sorted by measurement date descending. Counts are historical context, not live aisle occupancy.
 - Public camera endpoint was documented but did not return usable camera metadata when tested. Do not promise Keskustori imagery; request a permitted sample with unobstructed approaches from the organizers.

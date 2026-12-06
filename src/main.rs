@@ -4,8 +4,15 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::time::Duration;
 
-fn reply(stream: &mut TcpStream, status: &str, mime: &str, body: &str) -> std::io::Result<()> {
-    write!(stream, "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}", body.len())
+fn reply(
+    stream: &mut TcpStream,
+    status: &str,
+    mime: &str,
+    body: impl AsRef<[u8]>,
+) -> std::io::Result<()> {
+    let body = body.as_ref();
+    write!(stream, "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", body.len())?;
+    stream.write_all(body)
 }
 
 fn handle(stream: &mut TcpStream) -> std::io::Result<()> {
@@ -60,6 +67,14 @@ fn handle(stream: &mut TcpStream) -> std::io::Result<()> {
     let mut raw = vec![0; size];
     reader.read_exact(&mut raw)?;
     let input = std::str::from_utf8(&raw).unwrap_or("");
+    if (method, path) == ("GET", "/assets/joulutori-2026.webp") {
+        return reply(
+            stream,
+            "200 OK",
+            "image/webp",
+            include_bytes!("../web/assets/joulutori-2026.webp"),
+        );
+    }
     let (status, mime, body) = match (method, path) {
         ("GET", "/") => (
             "200 OK",
