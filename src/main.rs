@@ -1,9 +1,15 @@
+//! Loopback HTTP entry point for the browser demo.
+//!
+//! Request handling and asset delivery live here. Geometry and routing rules
+//! live in the library so they can be understood and tested without HTTP.
+
 #![forbid(unsafe_code)]
 use joulutori_flow::{demo_mask, route, Kind, Mask};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::time::Duration;
 
+// Responses share one writer for UTF-8 text and binary map bytes.
 fn reply(
     stream: &mut TcpStream,
     status: &str,
@@ -67,6 +73,7 @@ fn handle(stream: &mut TcpStream) -> std::io::Result<()> {
     let mut raw = vec![0; size];
     reader.read_exact(&mut raw)?;
     let input = std::str::from_utf8(&raw).unwrap_or("");
+    // The map is embedded at compile time, so it is available offline.
     if (method, path) == ("GET", "/assets/joulutori-2026.webp") {
         return reply(
             stream,
@@ -75,6 +82,7 @@ fn handle(stream: &mut TcpStream) -> std::io::Result<()> {
             include_bytes!("../web/assets/joulutori-2026.webp"),
         );
     }
+    // Only the small set of explicit demo routes is served.
     let (status, mime, body) = match (method, path) {
         ("GET", "/") => (
             "200 OK",

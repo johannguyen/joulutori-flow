@@ -1,9 +1,17 @@
+//! Geometry and routing decisions for the Joulutori Flow prototype.
+//!
+//! The detector consumes a walkability mask, not a camera image. The routing
+//! policy consumes separate counts and staff approvals. Neither requires the
+//! optional venue map shown in the admin panel.
+
 #![forbid(unsafe_code)]
 
 use std::collections::VecDeque;
 
+/// Maximum width or height of an ASCII mask, in cells.
 pub const MAX_MASK_SIZE: usize = 96;
 
+/// A rectangular grid stored as one vector, in row-major order.
 #[derive(Debug)]
 pub struct Mask {
     w: usize,
@@ -11,6 +19,7 @@ pub struct Mask {
     open: Vec<bool>,
 }
 
+/// The shapes this prototype can distinguish. No match is represented by `None`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     ThreeWay,
@@ -18,6 +27,7 @@ pub enum Kind {
     FourWay,
 }
 
+/// Detected junction and its branch positions in zero-based grid coordinates.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Junction {
     pub kind: Kind,
@@ -26,8 +36,11 @@ pub struct Junction {
 }
 
 impl Mask {
-    /// ASCII grid: '.' is walkable; '#' is not. '#' does not mean inaccessible
-    /// in a real venue; this is a geometry-only input from a future vision stage.
+    /// Parses a rectangular ASCII grid 15–96 cells across each dimension.
+    ///
+    /// `.` is open and `#` is blocked. These labels describe the input
+    /// geometry only; they say nothing about accessibility in a real venue.
+    /// Returns an error for a malformed grid.
     pub fn parse(input: &str) -> Result<Self, &'static str> {
         let lines: Vec<_> = input
             .trim()
@@ -55,6 +68,7 @@ impl Mask {
     }
 
     fn at(&self, x: usize, y: usize) -> bool {
+        // The width is the number of cells to skip for each complete row.
         self.open[y * self.w + x]
     }
 
@@ -80,6 +94,7 @@ impl Mask {
         let (left, top) = (x - r, y - r);
         let mut reached = vec![false; side * side];
         let index = |px, py| (py - top) * side + (px - left);
+        // Flood-fill connected open cells from this candidate centre.
         let mut queue = VecDeque::from([(x, y)]);
         reached[index(x, y)] = true;
         while let Some((px, py)) = queue.pop_front() {
@@ -94,6 +109,7 @@ impl Mask {
                 }
             }
         }
+        // Start after a blocked perimeter cell so a run may wrap a corner.
         let ring = Self::ring(x, y, r);
         let Some(start) = ring.iter().position(|&(px, py)| !reached[index(px, py)]) else {
             return Vec::new();
@@ -125,6 +141,7 @@ impl Mask {
                 if !self.at(x, y) {
                     continue;
                 }
+                // An aisle needs to appear at both distances, in the same direction.
                 let inner = self.exits(x, y, r - 2);
                 if !(3..=4).contains(&inner.len()) {
                     continue;
@@ -189,6 +206,7 @@ impl Mask {
     }
 }
 
+/// Generates a synthetic mask for the browser demo and tests.
 pub fn demo_mask(layout: &str) -> String {
     (0..35)
         .map(|y| {
@@ -214,8 +232,18 @@ pub fn demo_mask(layout: &str) -> String {
         .join("\n")
 }
 
-/// Fail closed. A crowd count is comparable only for zones of similar size
-/// or after normalising it. Never recommend routes from detector output alone.
+/// Recommends the zero-based index of a staff-approved route, or `None`.
+///
+/// The two best approved routes must differ by at least three people and the
+/// input must be fresh. Counts should be comparable across zones; this threshold
+/// is for the demo only. Never recommend routes from detector output alone.
+///
+/// ```
+/// use joulutori_flow::route;
+///
+/// assert_eq!(route(&[15, 4, 0], &[true, true, false], true), Some(1));
+/// assert_eq!(route(&[15, 4, 0], &[true, true, false], false), None);
+/// ```
 pub fn route(counts: &[u32], allowed: &[bool], fresh: bool) -> Option<usize> {
     if !fresh || counts.len() != allowed.len() {
         return None;

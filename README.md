@@ -2,6 +2,8 @@
 
 Private Tampere Joulutori hackathon prototype. A Rust core classifies local junction geometry and decides when a physical sign may show a quieter approved route. A small HTML interface previews the sign and includes optional admin map placement.
 
+**New to Rust?** Start with the [beginner walkthrough](docs/rust-walkthrough.md).
+
 ## Run locally
 
 ```sh
