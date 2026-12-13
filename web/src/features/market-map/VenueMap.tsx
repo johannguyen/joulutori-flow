@@ -1,5 +1,5 @@
 import { DirectionSign, directionHeadings } from '../../shared/DirectionSign';
-import { arrivalSide, groupSigns } from '../../shared/signApproaches';
+import { arrivalSide, groupSigns, mapArrowRotation } from '../../shared/signApproaches';
 import type { Camera, JunctionSign, OpeningQueue } from '../../live-map/protocol';
 import { junctionCode } from '../../shared/junctionCode';
 import { venueMapImage } from '../../shared/venue';
@@ -96,7 +96,7 @@ export function VenueMap({
                 href={`/junction?id=${encodeURIComponent(id)}`}
                 data-directed={recommended !== null}
                 aria-label={label} title={label}>
-                <DirectionSign sign={sign} direction={recommended} />
+                <DirectionSign sign={sign} direction={recommended} mapRotation={mapArrowRotation(sign)} />
               </a>
             </div>
           );
