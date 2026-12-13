@@ -177,3 +177,10 @@
 .gate-approach-control { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; font-size: .79rem; }
 .gate-approach-control select { background: #22372c; color: #f5f4e8; border: 1px solid #596e60; border-radius: 6px; padding: .3rem; }
 .gate-approach-summary { width: 100%; margin: 0; font-size: .84rem; line-height: 1.4; color: #d7e4d7; }
+
+.map-sign-preview .map-sign-board[data-layout="list"] {
+  aspect-ratio: auto;
+}
+.map-sign-preview .map-sign-board[data-layout="list"] .plate-arrow {
+  padding: .18em .3em;
+}

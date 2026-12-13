@@ -4,7 +4,7 @@
     "name": "Kauppakatu · northwest",
     "points": [[173, 181], [193, 193], [222, 209], [254, 228], [277, 238], [307, 254], [327, 267], [346, 274], [366, 274]],
     "faceId": "kauppakatu",
-    "description": "Walk southeast between the stall rows, then bend south beside stall 4. J01 faces the final southbound approach. Its board points ahead toward the café-side aisle or ahead-right toward the fountain side."
+    "description": "Walk southeast between the stall rows to the stall 4 fork. Its incoming screen shows right toward stall 9 or straight toward stalls 14 and 34."
   },
   {
     "id": "north",
@@ -16,9 +16,9 @@
   {
     "id": "raatihuone",
     "name": "Raatihuone · southwest",
-    "points": [[171, 505.5], [180, 489], [187, 470], [189, 451], [194, 428]],
-    "faceId": null,
-    "description": "Walk north-northeast through the gap west of the lower stalls into the open fountain forecourt. The flow can fan out there; the illustrated map does not justify treating that open area as a single signed fork."
+    "points": [[171, 505.5], [178, 497], [191, 481]],
+    "faceId": "raatihuone-entry",
+    "description": "The screen just inside the gate faces arriving visitors. Turn left toward the fountain side or right toward stall 24."
   },
   {
     "id": "southeast",

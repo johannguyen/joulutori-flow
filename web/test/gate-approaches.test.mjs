@@ -12,6 +12,6 @@ test('all four traced walking approaches start at their gate', () => {
     assert(route.points.length >= 2);
     assert(route.description.length > 0);
   }
-  assert.equal(approaches.find(route => route.id === 'raatihuone').faceId, null);
+  assert.equal(approaches.find(route => route.id === 'raatihuone').faceId, 'raatihuone-entry');
   assert.equal(boundary.gates.find(gate => gate.id === 'north').simulated, false);
 });

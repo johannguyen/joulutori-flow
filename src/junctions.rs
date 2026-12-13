@@ -30,21 +30,9 @@ struct Junction {
     primary_labels: [Option<&'static str>; 2],
 }
 
-// The bundled site diagram has eight modeled three-arm junctions.
-// Each traced leg is both an entrance and an exit, with an explicit proposed
-// mount. The original face IDs remain valid for kiosk bookmarks and the simulator.
+// Interior junctions have a face on each incoming leg. The original face IDs
+// remain valid for kiosk bookmarks and the simulator.
 const JUNCTIONS: &[Junction] = &[
-    Junction {
-        display_id: 1,
-        name: "Kauppakatu first fork · stall 4",
-        position: (367, 289),
-        legs: [
-            leg("kauppakatu", (366, 274), (361, 277), 1),
-            leg("kauppakatu-via-1", (367, 325), (373, 312), 1),
-            leg("kauppakatu-via-2", (339, 312), (345, 299), 4),
-        ],
-        primary_labels: [Some("Straight"), Some("Right turn")],
-    },
     Junction {
         display_id: 3,
         name: "Donut cafe split",
@@ -131,11 +119,101 @@ pub struct SignSnapshot {
     pub name: &'static str,
     pub x: u16,
     pub y: u16,
-    pub branches: [&'static str; 2],
-    pub branch_labels: [Option<&'static str>; 2],
+    pub branches: Vec<&'static str>,
+    pub branch_labels: Vec<Option<&'static str>>,
     pub direction: Option<&'static str>,
     pub decision_point: Point,
     pub arrival_point: Point,
+}
+
+// These signs give directions to named destinations, not lane-by-lane
+// congestion advice. Two destinations may start with the same turn.
+struct WayfindingSign {
+    display_id: u8,
+    id: &'static str,
+    name: &'static str,
+    arrival: Point,
+    mount: Point,
+    decision: Point,
+    routes: &'static [(&'static str, &'static str)],
+}
+
+const WAYFINDING_SIGNS: &[WayfindingSign] = &[
+    WayfindingSign {
+        display_id: 1,
+        id: "kauppakatu",
+        name: "Kauppakatu first fork · stall 4",
+        arrival: (366, 274),
+        mount: (361, 277),
+        decision: (367, 289),
+        routes: &[("→", "Stall 9"), ("↑", "Stall 14"), ("↑", "Stall 34")],
+    },
+    WayfindingSign {
+        display_id: 2,
+        id: "fountain-stall-15",
+        name: "Fountain approach · stall 15",
+        arrival: (300, 385),
+        mount: (303, 375),
+        decision: (316, 366),
+        routes: &[
+            ("↑", "Stall 4 road"),
+            ("→", "Turn at stall 14"),
+            ("→", "Turn at stall 34"),
+        ],
+    },
+    WayfindingSign {
+        display_id: 4,
+        id: "central",
+        name: "Central junction",
+        arrival: (414, 385),
+        mount: (402, 375),
+        decision: (414, 355),
+        routes: &[("←", "Stall 4"), ("←", "Stall 9"), ("→", "Stall 34")],
+    },
+    WayfindingSign {
+        display_id: 8,
+        id: "donut-east-via-2",
+        name: "Donut cafe east",
+        arrival: (516, 414),
+        mount: (510, 401),
+        decision: (516, 378),
+        routes: &[
+            ("→", "Right aisle"),
+            ("←", "Stall 14"),
+            ("←", "Far left: stall 9"),
+            ("↖", "Stall 4"),
+        ],
+    },
+    WayfindingSign {
+        display_id: 13,
+        id: "raatihuone-entry",
+        name: "Raatihuone entrance",
+        arrival: (178, 497),
+        mount: (192, 494),
+        decision: (191, 481),
+        routes: &[("←", "Fountain side"), ("→", "Stall 24 side")],
+    },
+];
+
+impl WayfindingSign {
+    fn plate(&self) -> Option<SignSnapshot> {
+        if !valid_mount(self.arrival, self.mount, self.decision) {
+            return None;
+        }
+        let (x, y) = self.mount;
+        Some(SignSnapshot {
+            id: self.id,
+            display_id: self.display_id,
+            name: self.name,
+            x,
+            y,
+            branches: self.routes.iter().map(|(arrow, _)| *arrow).collect(),
+            branch_labels: self.routes.iter().map(|(_, label)| Some(*label)).collect(),
+            direction: None,
+            decision_point: self.decision,
+            arrival_point: self.arrival,
+        })
+    }
 }
 
 // Map Y increases down the page. A positive signed angle therefore turns
@@ -162,6 +240,17 @@ fn vector(start: Point, end: Point) -> (f64, f64) {
     )
 }
 
+fn valid_mount(arrival: Point, mount: Point, decision: Point) -> bool {
+    let (fx, fy) = vector(arrival, decision);
+    let (mx, my) = vector(arrival, mount);
+    let progress = (fx * mx + fy * my) / (fx * fx + fy * fy);
+    let lateral = (fx * my - fy * mx).abs() / fx.hypot(fy);
+    (0.0..1.0).contains(&progress)
+        && (3.0..=14.0).contains(&lateral)
+        && allows_approach(arrival, decision)
+        && allows_approach(mount, decision)
+}
+
 impl Junction {
     fn plate(&self, incoming: usize, counts: &[Option<u32>; AREAS.len()]) -> Option<SignSnapshot> {
         let arrival = &self.legs[incoming];
@@ -174,14 +263,8 @@ impl Junction {
         let (_, second_leg) = onward.next()?;
         let first = visitor_arrow(arrival.endpoint, self.position, first_leg.endpoint)?;
         let second = visitor_arrow(arrival.endpoint, self.position, second_leg.endpoint)?;
-        let (fx, fy) = vector(arrival.endpoint, self.position);
-        let (mx, my) = vector(arrival.endpoint, arrival.mount);
-        let progress = (fx * mx + fy * my) / (fx * fx + fy * fy);
-        let lateral = (fx * my - fy * mx).abs() / fx.hypot(fy);
         if first == second
-            || !(0.0..1.0).contains(&progress)
-            || !(3.0..=14.0).contains(&lateral)
-            || !allows_approach(arrival.mount, self.position)
+            || !valid_mount(arrival.endpoint, arrival.mount, self.position)
             || self
                 .legs
                 .iter()
@@ -201,11 +284,11 @@ impl Junction {
             name: self.name,
             x,
             y,
-            branches,
+            branches: branches.to_vec(),
             branch_labels: if incoming == 0 {
-                self.primary_labels
+                self.primary_labels.to_vec()
             } else {
-                [None; 2]
+                vec![None; 2]
             },
             direction,
             decision_point: self.position,
@@ -215,11 +298,18 @@ impl Junction {
 }
 
 pub fn signs(counts: &[Option<u32>; AREAS.len()]) -> Vec<SignSnapshot> {
-    JUNCTIONS
+    WAYFINDING_SIGNS
         .iter()
-        .flat_map(|junction| {
-            (0..junction.legs.len()).filter_map(|index| junction.plate(index, counts))
-        })
+        .filter_map(WayfindingSign::plate)
+        .chain(JUNCTIONS.iter().flat_map(|junction| {
+            (0..junction.legs.len())
+                .filter(move |&index| {
+                    !WAYFINDING_SIGNS
+                        .iter()
+                        .any(|sign| sign.id == junction.legs[index].id)
+                })
+                .filter_map(|index| junction.plate(index, counts))
+        }))
         .collect()
 }
 
@@ -253,13 +343,9 @@ mod tests {
                 .iter()
                 .filter(|sign| sign.display_id == junction.display_id)
                 .collect();
-            assert_eq!(
-                at_junction.len(),
-                junction.legs.len(),
-                "J{:02}",
-                junction.display_id
-            );
-            for (sign, leg) in at_junction.into_iter().zip(&junction.legs) {
+            assert_eq!(at_junction.len(), junction.legs.len());
+            for leg in &junction.legs {
+                let sign = at_junction.iter().find(|sign| sign.id == leg.id).unwrap();
                 assert!(ids.insert(sign.id));
                 assert!(mounts.insert((sign.x, sign.y)));
                 assert_eq!((sign.x, sign.y), leg.mount);
@@ -269,6 +355,67 @@ mod tests {
                 assert!(sign.direction.is_none());
             }
         }
+        for sign in plates
+            .iter()
+            .filter(|sign| [1, 2, 13].contains(&sign.display_id))
+        {
+            assert!(ids.insert(sign.id));
+            assert!(mounts.insert((sign.x, sign.y)));
+        }
+        assert_eq!(ids.len(), plates.len());
+    }
+
+    #[test]
+    fn entrance_faces_publish_named_routes_in_the_visitors_frame() {
+        let plates = signs(&[Some(30); AREAS.len()]);
+        for (id, arrows, labels) in [
+            (
+                "raatihuone-entry",
+                &["←", "→"][..],
+                &["Fountain side", "Stall 24 side"][..],
+            ),
+            (
+                "fountain-stall-15",
+                &["↑", "→", "→"][..],
+                &["Stall 4 road", "Turn at stall 14", "Turn at stall 34"][..],
+            ),
+            (
+                "kauppakatu",
+                &["→", "↑", "↑"][..],
+                &["Stall 9", "Stall 14", "Stall 34"][..],
+            ),
+            (
+                "central",
+                &["←", "←", "→"][..],
+                &["Stall 4", "Stall 9", "Stall 34"][..],
+            ),
+            (
+                "donut-east-via-2",
+                &["→", "←", "←", "↖"][..],
+                &["Right aisle", "Stall 14", "Far left: stall 9", "Stall 4"][..],
+            ),
+        ] {
+            let sign = plates
+                .iter()
+                .find(|sign| sign.id == id)
+                .unwrap_or_else(|| panic!("missing {id}"));
+            assert!(valid_mount(
+                sign.arrival_point,
+                (sign.x, sign.y),
+                sign.decision_point
+            ));
+            assert_eq!(sign.branches, arrows);
+            assert_eq!(
+                sign.branch_labels
+                    .iter()
+                    .copied()
+                    .flatten()
+                    .collect::<Vec<_>>(),
+                labels
+            );
+            assert_eq!(sign.direction, None);
+        }
+        assert_eq!(plates.iter().filter(|sign| sign.display_id == 1).count(), 1);
     }
 
     #[test]

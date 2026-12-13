@@ -296,7 +296,8 @@ mod tests {
                 .iter()
                 .find(|sign| sign.id == "kauppakatu")
                 .unwrap();
-            assert_eq!(gate_fork.direction, Some("↗"));
+            assert_eq!(gate_fork.branches, ["→", "↑", "↑"]);
+            assert_eq!(gate_fork.direction, None);
         }
     }
 

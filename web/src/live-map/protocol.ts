@@ -19,8 +19,8 @@ export type Direction = '←' | '→' | '↑' | '↓' | '↖' | '↗' | '↙' | 
 
 export interface JunctionSign extends MapMarker {
   display_id: number;
-  branches: [Direction, Direction];
-  branch_labels: [string | null, string | null];
+  branches: Direction[];
+  branch_labels: (string | null)[];
   direction: Direction | null;
   decision_point: [number, number];
   arrival_point: [number, number];
@@ -72,9 +72,12 @@ function isMapPoint(value: unknown): value is [number, number] {
 function isJunctionSign(value: unknown): value is JunctionSign {
   return isObject(value) && isMapMarker(value)
     && isNonNegativeInteger(value.display_id) && value.display_id > 0
-    && Array.isArray(value.branches) && value.branches.length === 2
-    && value.branches.every(isDirection) && value.branches[0] !== value.branches[1]
-    && Array.isArray(value.branch_labels) && value.branch_labels.length === 2
+    && Array.isArray(value.branches) && value.branches.length >= 2 && value.branches.length <= 4
+    && value.branches.every(isDirection)
+    && Array.isArray(value.branch_labels) && value.branch_labels.length === value.branches.length
+    && (new Set(value.branches).size === value.branches.length
+      || (value.direction === null && value.branch_labels.every(label => typeof label === 'string' && label.trim().length > 0)
+        && new Set(value.branch_labels).size === value.branch_labels.length))
     && value.branch_labels.every(label => label === null || typeof label === 'string')
     && isMapPoint(value.decision_point) && isMapPoint(value.arrival_point)
     && (value.decision_point[0] !== value.arrival_point[0] || value.decision_point[1] !== value.arrival_point[1])
