@@ -1,3 +1,4 @@
+import { backendPath } from '../../shared/backendChoice';
 import { isNonNegativeInteger, isObject } from '../../shared/json';
 
 export type Fixture = 'tee' | 'cross' | 'straight';
@@ -32,7 +33,7 @@ function isHistoricalCount(value: unknown): value is HistoricalCount {
 }
 
 async function request(path: string, options: RequestInit) {
-  const response = await fetch(path, options);
+  const response = await fetch(backendPath(path), options);
   if (!response.ok) throw new Error(await response.text() || `Request failed (${response.status})`);
   return response;
 }

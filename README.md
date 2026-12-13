@@ -158,3 +158,38 @@ npm run build --prefix web
 cargo fmt --check
 cargo test --locked
 ```
+
+## ASP.NET Core 10 backend and comparison mode
+
+Rust remains the default: `docker compose up --build` serves it at <http://localhost:7878>.
+To run the independent .NET backend, use `docker compose up --build dotnet` and open
+<http://localhost:7879>. It serves the same React build and API, including MQTT
+camera input, gate simulation, sign testing, junction detection, and the sign WebSocket.
+
+To run both and let the frontend choose, use:
+
+```bash
+docker compose --profile compare up --build
+```
+
+Open <http://localhost:7880>. The frontend picks Rust or .NET at random for the
+tab, then uses that backend for the WebSocket and API calls. When that WebSocket
+fails, it tries the other backend, discarding the old snapshot. If neither
+is reachable, it retries with backoff. Failover does not move or restart the other
+simulator. It shows the other backend's own state. The comparison page itself
+is served separately, so it remains available if one backend stops.
+
+The broker is shared, but the default topic prefixes are separate:
+`joulutori/cameras` (Rust) and `joulutori-dotnet/cameras` (.NET). Compose uses
+`MQTT_TOPIC_PREFIX` and `MQTT_TOPIC_PREFIX_DOTNET` respectively. Keep the prefixes
+distinct for simulation. In live mode, publish camera frames to the appropriate
+prefix for the backend or backends you want to feed.
+
+The .NET code lives under [dotnet/](dotnet/): MVC controllers own HTTP and
+WebSocket routes, domain classes own routing and simulation rules, and hosted
+services own MQTT and serialize state updates. No Rust executable is needed
+for the .NET backend. To run it without Docker, start a broker, build the shared
+frontend, then run `dotnet run --project dotnet/JoulutoriFlow.csproj`; the standalone
+default is port 7879 and MQTT port 1883. Set `MQTT_PORT=1884` if using the Compose
+broker from the host. Run `node scripts/backend-parity.mjs` with both backends
+up in comparison mode to check their public contracts and simulator behavior.

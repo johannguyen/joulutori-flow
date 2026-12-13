@@ -1,3 +1,4 @@
+import { failoverBackend } from '../shared/backendChoice';
 import { useEffect, useRef, useState } from 'react';
 import { connectMapStream, mapSocketUrl } from './mapStream';
 import type { MapStreamState } from './mapStream';
@@ -8,7 +9,9 @@ export function useMapStream() {
   const stream = useRef<ReturnType<typeof connectMapStream> | null>(null);
 
   useEffect(() => {
-    const connection = connectMapStream(mapSocketUrl(window.location.href), setState);
+    const connection = connectMapStream(() => mapSocketUrl(window.location.href), setState, {
+      onConnectionFailure: failoverBackend,
+    });
     stream.current = connection;
     return () => {
       stream.current = null;

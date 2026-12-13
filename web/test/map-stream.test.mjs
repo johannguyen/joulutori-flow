@@ -163,3 +163,34 @@ test('validates independent route readings and the exact recommended branch', ()
     { ...sign, route_counts: [12, -1, 1] },
   ]) assert.equal(decode(bad), null);
 });
+
+test('failover drops the old snapshot and sends commands only to the new backend', async t => {
+  const first = new TestSocket(), second = new TestSocket();
+  const recovered = Promise.withResolvers();
+  let selected = 'rust';
+  const states = [];
+  const stream = connectMapStream(() => `ws://market.test/backend/${selected}/ws`, state => states.push(state), {
+    openSocket(url) {
+      if (url.includes('/rust/')) return first;
+      assert.match(url, /\/dotnet\/ws$/);
+      recovered.resolve();
+      return second;
+    },
+    onConnectionFailure() {
+      selected = 'dotnet';
+      return true;
+    },
+    retryDelay: () => 0,
+  });
+  t.after(() => stream.close());
+  first.receive(JSON.stringify(validSnapshot));
+  first.close();
+  assert.deepEqual(states.at(-1), { status: 'reconnecting', snapshot: null });
+  stream.sendCommand('start');
+  await recovered.promise;
+  assert.deepEqual(second.sent, []);
+  second.receive(JSON.stringify({ ...validSnapshot, revision: 0 }));
+  stream.sendCommand('start');
+  assert.deepEqual(first.sent, []);
+  assert.deepEqual(second.sent, ['{"type":"start"}']);
+});
