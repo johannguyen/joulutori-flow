@@ -402,19 +402,24 @@ mod tests {
     }
 
     #[test]
-    fn the_opening_demo_recommends_right_at_j02() {
+    fn opening_queue_is_counted_but_does_not_influence_a_sign() {
         let opening = preview_frame(0).unwrap();
         assert_eq!(opening.opening_queue.unwrap().waiting, 12);
         assert_eq!(opening.counts[1], Some(12));
-        assert_eq!(
-            opening
-                .signs
-                .iter()
-                .find(|sign| sign.display_id == 2)
-                .unwrap()
-                .direction,
-            Some("→")
-        );
+        assert_eq!(opening.total, Some(12));
+        assert!(opening.signs.iter().all(|sign| sign
+            .route_counts
+            .as_ref()
+            .unwrap()
+            .iter()
+            .all(|count| *count == 0)));
+        assert!(opening
+            .signs
+            .iter()
+            .find(|sign| sign.display_id == 2)
+            .unwrap()
+            .direction
+            .is_none());
     }
 
     fn report(readings: &[(&str, u32)], at: u64) -> CameraReport {
@@ -425,6 +430,25 @@ mod tests {
                 .map(|&(area, count)| (area.into(), count))
                 .collect(),
             routes: RouteCounts::new(),
+        }
+    }
+
+    #[test]
+    fn live_cafe_headcount_does_not_change_the_j02_recommendation() {
+        let now = 100_000;
+        let mut processor = Processor::new(false);
+        processor.apply(Input::Broker(true), now);
+        for (i, info) in [0, 50, 500].into_iter().enumerate() {
+            let at = now + i as u64;
+            let mut input = report(&[("northwest", 1), ("info", info), ("fountain", 1)], at);
+            input
+                .routes
+                .insert("fountain-stall-15".into(), vec![12, 5, 1]);
+            processor.apply(Input::Report("west".into(), input), at);
+            let snapshot = processor.snapshot(at, 0);
+            let j02 = snapshot.signs.iter().find(|s| s.display_id == 2).unwrap();
+            assert_eq!(snapshot.counts[1], Some(info));
+            assert_eq!(j02.recommended_branch, Some(2));
         }
     }
 

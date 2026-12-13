@@ -20,14 +20,23 @@ const stall1To9Aisle: Point[] = [
   [320, 348], [325, 328], [331, 308], [334, 293], [337, 288], [315, 285],
   [285, 269], [255, 246], [222, 225], [193, 211], [162, 203],
 ];
+// C1 counts the café frontage independently from the exit lanes.
+const cafeFrontage: Point[] = [
+  [375, 289], [385, 292], [381, 313], [398, 320], [432, 327], [468, 336],
+  [496, 342], [510, 345], [510, 358], [485, 356], [451, 349], [416, 344],
+  [385, 341], [367, 330], [368, 315], [370, 298],
+];
 const fountainNorthEdge: Point[] = [
   [62, 374], [150, 374], [159, 373], [174, 351], [187, 337], [210, 334],
   [230, 329], [260, 340], [284, 352], [307, 362], [330, 361], [345, 354],
 ];
 
+// Exact shared edge across the walking aisle just north of stalls 14/15.
+const a5A6Handoff: [Point, Point] = [[348, 372], [324, 380]];
+
 // Keep the fountain coverage on the outer side of the inner stall row.
 const fountainToCentral: Point[] = [
-  [348, 372], [324, 380], [309, 386], [294, 410], [282, 429], [270, 449],
+  ...a5A6Handoff, [309, 386], [294, 410], [282, 429], [270, 449],
   [254, 482], [252, 505], [257, 538], [274, 579], [264, 593], [264, 619],
 ];
 
@@ -41,19 +50,20 @@ const northGateAisle: Point[] = [
   [534, 349], [520, 349],
 ];
 const centralSouthAisle: Point[] = [
-  [396, 381], [425, 381], [435, 397], [442, 414], [440, 436], [439, 459],
+  a5A6Handoff[0], [365, 368], [393, 370], [425, 377], [435, 397], [442, 414], [440, 436], [439, 459],
   [438, 483], [433, 510], [426, 534], [415, 553], [403, 568], [389, 587],
   [380, 612], [337, 612], [330, 596], [333, 576], [352, 555], [373, 544],
   [387, 523], [393, 499], [394, 477], [393, 452], [393, 430], [394, 413],
+  [392, 390], [366, 382], [338, 386], a5A6Handoff[1],
 ];
-const marketRingAisle: Point[] = [
-  [492, 365], [512, 361], [526, 367], [533, 391], [537, 413], [552, 436],
-  [570, 455], [592, 472], [622, 485], [648, 493], [674, 493], [685, 510],
-  [685, 559], [672, 574], [644, 577], [613, 567], [589, 561], [565, 557],
-  [547, 553], [546, 541], [561, 541], [585, 547], [614, 549], [646, 556],
-  [669, 553], [675, 538], [665, 521], [641, 516], [612, 506], [585, 492],
-  [560, 482], [541, 466], [523, 449], [510, 430], [497, 419], [492, 400],
-  [492, 381],
+// A7 follows the aisle between the two rows from stalls 34 through 46.
+// Stop at stall 40's frontage; do not loop behind it toward the sauna.
+const stall34To46Aisle: Point[] = [
+  [482, 369], [507, 360], [529, 357], [539, 369], [540, 392], [545, 413],
+  [558, 434], [575, 450], [598, 468], [625, 483], [648, 491], [671, 497],
+  [679, 513], [676, 548], [662, 551], [638, 546], [609, 545], [582, 537],
+  [558, 528], [535, 515], [517, 499], [503, 480], [491, 455], [482, 430],
+  [480, 405],
 ];
 
 export const areas: CountingArea[] = [
@@ -65,11 +75,11 @@ export const areas: CountingArea[] = [
       [[349, 298], [345, 316]], [[342, 326], [331, 344]]],
   },
   {
-    name: 'Café junction transit',
-    labelPosition: [393, 340],
-    coverage: null,
-    aisles: [],
-    queueAisle: [[373, 300], [372, 332]],
+    name: 'Café frontage (count only)',
+    labelPosition: [410, 335],
+    coverage: cafeFrontage,
+    aisles: [[[376, 302], [375, 325]], [[389, 332], [420, 337]], [[442, 341], [484, 349]]],
+    queueAisle: [[376, 299], [374, 329]],
   },
   {
     name: 'North gate and north stalls aisle',
@@ -94,15 +104,15 @@ export const areas: CountingArea[] = [
     name: 'Central aisle toward Hämeenkatu',
     labelPosition: [392, 550],
     coverage: centralSouthAisle,
-    aisles: [[[412, 393], [417, 420]], [[417, 431], [419, 477]], [[419, 489], [408, 532]],
+    aisles: [[[350, 375], [383, 376]], [[412, 393], [417, 420]], [[417, 431], [419, 477]], [[419, 489], [408, 532]],
       [[400, 546], [382, 570]], [[365, 575], [352, 600]]],
   },
   {
-    name: 'Market ring and sauna approach',
-    labelPosition: [591, 482],
-    coverage: marketRingAisle,
-    aisles: [[[512, 378], [518, 411]], [[528, 431], [552, 458]], [[575, 477], [608, 493]],
-      [[632, 503], [666, 515]], [[657, 562], [617, 559]], [[603, 555], [561, 548]]],
+    name: 'Stalls 34–46 market aisle',
+    labelPosition: [591, 491],
+    coverage: stall34To46Aisle,
+    aisles: [[[511, 377], [516, 412]], [[519, 425], [543, 458]], [[551, 474], [579, 493]],
+      [[592, 504], [624, 518]], [[634, 521], [667, 528]]],
   },
   {
     name: 'Stage and theatre entrance',
@@ -113,8 +123,7 @@ export const areas: CountingArea[] = [
 ];
 
 
-// The existing MQTT slot still carries transit/queue occupancy for the total
-// and recommendation engine, but is not a public map counting area.
+// Keep map camera areas separate from the underlying MQTT slots.
 export function cameraForMap(camera: Camera): Camera {
   return { ...camera, areas: camera.areas.filter(id => areas[id]?.coverage != null) };
 }

@@ -3,7 +3,7 @@ import { PrototypeTools } from '../prototype-tools/PrototypeTools';
 import type { MapStreamState } from '../../live-map/mapStream';
 import type { SimulatorCommand } from '../../live-map/protocol';
 import { areas, cameraForMap } from './areas';
-import { cameraLabel, cameraTotal, peoplePerMapDot } from './cameraOccupancy';
+import { cameraLabel, cameraTotal, crowdShareLegend, peoplePerMapDot } from './cameraOccupancy';
 import { VenueMap } from './VenueMap';
 import './market-map.css';
 
@@ -59,6 +59,7 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
           openingQueue={queue}
           peoplePerDot={peoplePerDot}
           connected={live !== null}
+          total={live?.total ?? null}
           showCoverage={showCoverage}
           selectedCamera={selectedCamera}
           onCameraSelect={index => setSelectedCamera(current => current === index ? null : index)}
@@ -90,6 +91,14 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
             <li><span className="legend-line legend-line-dashed" aria-hidden="true" />Counting area</li>
             <li><span className="legend-person" aria-hidden="true" />About {peoplePerDot} people</li>
           </ul>
+          {showCoverage && (
+            <ul className="map-legend crowd-share-legend" aria-label="Area color by share of the market total">
+              <li>Share of visitors:</li>
+              {crowdShareLegend.map(({ band, label }) => (
+                <li key={band}><span className="crowd-share-swatch" data-crowd-share={band} aria-hidden="true" />{label}</li>
+              ))}
+            </ul>
+          )}
           <p id="simulation-status" role="status">{cameraStatus(stream)}</p>
           {live?.gate_flow && (
             <p className="gate-flow" id="gate-flow">

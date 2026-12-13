@@ -19,7 +19,7 @@ function contains(points, [x, y]) {
 
 const owners = point => areas.flatMap(({ coverage }, i) => coverage && contains(coverage, point) ? [i] : []);
 
-test('A1 covers the stall 1–9 aisle and leaves the café-side junction unzoned', () => {
+test('A1 covers the stall 1–9 aisle and does not absorb the café frontage', () => {
   for (const [x, y] of [[188, 193], [249, 226], [313, 257], [348, 307], [335, 338]]) {
     for (const [dx, dy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) {
       const point = [x + dx, y + dy];
@@ -27,7 +27,7 @@ test('A1 covers the stall 1–9 aisle and leaves the café-side junction unzoned
       assert.deepEqual(owners(point), [0], point.join(', '));
     }
   }
-  for (const point of [[367, 289], [373, 303], [373, 330], [392, 356], [212, 318]]) {
+  for (const point of [[367, 289], [392, 356], [212, 318]]) {
     assert.ok(contains(outline, point));
     assert.deepEqual(owners(point), [], point.join(', '));
   }
@@ -36,11 +36,15 @@ test('A1 covers the stall 1–9 aisle and leaves the café-side junction unzoned
   assert.deepEqual(owners([418, 462]), [5], 'central aisle remains under C2');
 });
 
-test('A2 is not a displayed camera area and its telemetry index does not move', () => {
+test('C1 shows the café frontage as a separate area without moving its telemetry index', () => {
   const west = { id: 'west', name: 'West overhead', areas: [0, 1, 4], x: 198, y: 360 };
-  assert.deepEqual(cameraForMap(west).areas, [0, 4]);
+  assert.deepEqual(cameraForMap(west).areas, [0, 1, 4]);
   assert.deepEqual(west.areas, [0, 1, 4]);
-  assert.equal(areas[1].coverage, null);
+  assert.ok(areas[1].coverage);
+  for (const point of [[373, 303], [373, 330], [390, 340], [490, 350]]) {
+    assert.deepEqual(owners(point), [1]);
+  }
+  for (const point of areas[1].queueAisle) assert.deepEqual(owners(point), [1]);
   assert.equal(areas.length, 8);
 });
 
@@ -52,7 +56,7 @@ test('west-side counting zones do not overlap and counted dots stay in their zon
       assert.ok(owners(point).length <= 1, point.join(', '));
     }
   }
-  for (const index of [0, 4]) {
+  for (const index of [0, 1, 4]) {
     const { aisles, labelPosition } = areas[index];
     assert.deepEqual(owners(labelPosition), [index]);
     for (const [[ax, ay], [bx, by]] of aisles) {
@@ -71,7 +75,7 @@ test('A1 reaches the stall fronts without absorbing the next aisle or junction',
     assert.ok(contains(outline, point));
     assert.deepEqual(owners(point), [0], point.join(', '));
   }
-  for (const point of [[367,289], [373,303], [390,340]]) {
+  for (const point of [[367,289], [410,318], [405,364]]) {
     assert.deepEqual(owners(point), [], point.join(', '));
   }
 });
@@ -80,7 +84,7 @@ test('the C2 overlay covers three distinct walking zones, not large rectangles o
   const anchors = [
     [2, [[629, 269], [605, 297], [665, 337]]], // A3, north gate and aisle branches
     [5, [[410, 395], [418, 462], [355, 592]]], // A6, central and southern aisle
-    [6, [[513, 407], [595, 484], [657, 562]]], // A7, ring and sauna approach
+    [6, [[513, 407], [595, 484], [657, 529]]], // A7, stalls 34–46 aisle
   ];
   for (const [area, corridor] of anchors) {
     for (const [x, y] of corridor) {
@@ -91,7 +95,7 @@ test('the C2 overlay covers three distinct walking zones, not large rectangles o
       }
     }
   }
-  for (const point of [[486, 309], [372, 461], [320, 542], [585, 391], [645, 541]]) {
+  for (const point of [[486, 309], [372, 461], [320, 542], [585, 391], [645, 562]]) {
     assert.deepEqual(owners(point), [], point.join(', '));
   }
 });
@@ -115,5 +119,33 @@ test('central coverage does not overlap adjacent areas and its simulated dots st
         }
       }
     }
+  }
+});
+
+test('A6 meets A5 across the aisle north of stalls 14 and 15, with no gap or overlap', () => {
+  const a5 = areas[4].coverage;
+  const a6 = areas[5].coverage;
+  const edge = [[348, 372], [324, 380]];
+  const edges = polygon => polygon.map((point, i) => [point, polygon[(i + 1) % polygon.length]]);
+  assert.ok(edges(a5).some(pair => JSON.stringify(pair) === JSON.stringify(edge)));
+  assert.ok(edges(a6).some(pair => JSON.stringify(pair) === JSON.stringify([...edge].reverse())));
+  for (const y of [373, 375, 377, 379]) {
+    const x = 348 - 3 * (y - 372);
+    assert.deepEqual(owners([x - 0.1, y]), [4]);
+    assert.deepEqual(owners([x + 0.1, y]), [5]);
+  }
+});
+
+test('A7 serves the fronts of stalls 34–46 without extending into the sauna approach', () => {
+  const fronts = {
+    34: [499, 398], 35: [505, 421], 36: [526, 454], 37: [548, 486],
+    38: [575, 506], 39: [613, 520], 40: [646, 531], 41: [648, 504],
+    42: [623, 494], 43: [580, 471], 44: [553, 445], 45: [533, 410], 46: [531, 371],
+  };
+  for (const [stall, point] of Object.entries(fronts)) {
+    assert.deepEqual(owners(point), [6], `stall ${stall} front`);
+  }
+  for (const point of [[633, 562], [657, 562], [542, 550], [581, 573]]) {
+    assert.ok(!owners(point).includes(6), `outside A7 at ${point.join(', ')}`);
   }
 });

@@ -87,7 +87,7 @@ J02 points ahead toward the stall 4 road and lists the two right turns at stalls
 
 Check aisle clearance, mounting permission, and sign sightlines on site before installation. The public map is illustrated and measurements taken from it are not physical distances.
 
-The simulator opens with 12 visitors already waiting near the café. The café junction has no displayed counting area; its internal `info` slot is retained for route telemetry and the whole-market headcount. A1 highlights only the walking aisle connecting stalls 1–9. A 55-second warm-up walks them from Kauppakatu to the café queue, so all 12 are included in the entry tally. Each waits two minutes from joining the queue. The first finishes waiting 86 seconds into the demo, and the others finish in sequence. After opening, all four gates admit regular visitors: every 4 seconds at Kauppakatu, 6 at Raatihuone, and 5 each at the north and southeast gates. The first minute adds 48 visitors, not counting the opening queue. Visitors walk timed routes at an estimated 1.2 m/s. Camera reports arrive every two seconds. The simulator applies each full set together, keeping the market total equal to **entered − left**.
+The simulator opens with 12 visitors already waiting near the café. A2 is the café frontage and is counted toward the whole-market headcount. It is not a route reading: people in the junction and queue do not influence any recommendation. A1 highlights only the walking aisle connecting stalls 1–9. A 55-second warm-up walks them from Kauppakatu to the café queue, so all 12 are included in the entry tally. Each waits two minutes from joining the queue. The first finishes waiting 86 seconds into the demo, and the others finish in sequence. After opening, all four gates admit regular visitors: every 4 seconds at Kauppakatu, 6 at Raatihuone, and 5 each at the north and southeast gates. The first minute adds 48 visitors, not counting the opening queue. Visitors walk timed routes at an estimated 1.2 m/s. Camera reports arrive every two seconds. The simulator applies each full set together, keeping the market total equal to **entered − left**.
 
 **Test all signs** is a separate simulator mode. It cycles all eight signs
 together through their routes, then a neutral frame, and repeats. It uses
@@ -95,13 +95,17 @@ synthetic route counts over the same MQTT path without showing synthetic
 visitors walking. It is not available in live camera mode. The normal crowd
 simulation remains separate.
 
+Area colors show each area's share of the market total, not density. The badge
+shows only the headcount. Green is below 10%, amber is 10% to below 25%, and red
+is 25% or more. Gray means an area count or the whole-market total is missing.
+
 ## Camera coverage and MQTT
 
 The plan uses an exact minimum-set search over the proposed footprints in `src/coverage.rs`. Three candidates cover all eight modeled areas. Wherever two selected cameras can see the same area, the plan gives that area one reporting camera so the processor counts it once. These are schematic overhead views. Mount heights, lenses, stall roofs and on-site sightlines determine whether the same plan works at the venue.
 
 | Map camera | MQTT camera ID | Assigned areas |
 | --- | --- | --- |
-| C1 | `west` | A1 `northwest`, A5 `fountain`, plus `info` (internal café transit, not drawn) |
+| C1 | `west` | A1 `northwest`, A2 `info` (café frontage, count only), A5 `fountain` |
 | C2 | `central` | A3 `north-market`, A6 `south-aisle`, A7 `market-ring` |
 | C3 | `east` | A4 `northeast`, A8 `stage` |
 

@@ -33,8 +33,16 @@
   mask-image: linear-gradient(90deg, transparent, #000 1% 99%, transparent), linear-gradient(transparent, #000 6% 94%, transparent);
 }
 .cover-social { --left: 64.2%; --top: 33.65%; --width: 32.5%; --height: 3.75%; --paper: linear-gradient(90deg, #ffeabd, #ffe9b8 24%, #fde6ad 63%, #fde2a2); }
-.coverage-area { position: absolute; inset: 0; background: var(--coverage-color, #99d9c673); }
-.coverage-area.selected { background: var(--coverage-selected, #99d9c6a6); }
+[data-crowd-share="lower"] { --crowd-share-color: #75ca91; }
+[data-crowd-share="moderate"] { --crowd-share-color: #efb64f; }
+[data-crowd-share="higher"] { --crowd-share-color: #ee6355; }
+[data-crowd-share="unknown"] { --crowd-share-color: #8d98a6; }
+.coverage-area { position: absolute; inset: 0; background: var(--crowd-share-color); opacity: .53; }
+.coverage-area.selected { opacity: .72; }
+.crowd-share-swatch {
+  width: 10px; height: 10px; border-radius: 2px; background: var(--crowd-share-color);
+}
+.crowd-share-legend { width: 100%; }
 .coverage-borders { position: absolute; inset: 0; width: 100%; height: 100%; }
 .junction-marker, .person, .area-count { position: absolute; transform: translate(-50%, -50%); }
 .camera-location { position: absolute; --pin-offset: clamp(7px, 1cqw, 12px); }
@@ -132,15 +140,12 @@
 .sim-actions a { font-size: .79rem; text-underline-offset: .2em; }
 [data-camera="0"] {
   --camera-accent: #99e4c3; --camera-surface: #174e43;
-  --coverage-color: #99e4c373; --coverage-selected: #99e4c3b3;
 }
 [data-camera="1"] {
   --camera-accent: #aacafa; --camera-surface: #33486e;
-  --coverage-color: #aacafa80; --coverage-selected: #aacafabf;
 }
 [data-camera="2"] {
   --camera-accent: #f5b5af; --camera-surface: #713e3e;
-  --coverage-color: #f5b5af80; --coverage-selected: #f5b5afbf;
 }
 .camera-detail {
   width: 100%; margin: -4px 0 0; font-size: .75rem; color: #afc5b7;
