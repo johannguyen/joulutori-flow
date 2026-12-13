@@ -49,7 +49,7 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
    | Tinted area with a solid outline | The combined footprint assigned to that camera, clipped to the modeled visitor boundary. |
    | Dark green perimeter and green gate marks | The visitor boundary, with three solid marks for the simulation gates and a dashed mark for the north opening. |
    | Dashed border and badge such as `A1 24` | One counting area and the current number of people in it. A dash means the reading is unavailable. |
-   | Square display marker such as `J09` | The arrow follows the traced route in the map’s frame; a dot means neutral. Hover or use keyboard focus to see the route on the map, or click to open the visitor-facing monitor. The separate diamond marks the turn. |
+   | Square display marker such as `J09` | The arrow follows the traced route in the map’s frame; a dot means neutral. Hover or use keyboard focus to see the aisle trace on the map, or click to open the visitor-facing monitor. If two routes tie, the trace follows their common aisle up to the split without choosing a destination. The separate diamond marks the turn. |
 
 5. Toggle **Camera coverage** to hide the camera tints and their borders while keeping the visitor boundary, gates, camera pins and area counts visible. **Stop simulator** clears the area readings, resets the market total to zero, and returns all signs to neutral.
 

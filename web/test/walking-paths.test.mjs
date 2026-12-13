@@ -222,3 +222,33 @@ test('J14 routes only to the four western stalls, never back into the stall ring
   const sign = { id, branches: ['↖', '↖', '↖', '↖'], branch_labels: Object.keys(all) };
   assert.deepEqual(recommendedWalkingPath(sign, '↖'), [[533, 322], [526, 334]]);
 });
+
+test('J01 map trace to stall 9 bends down the aisle and around the stall instead of pointing across it', () => {
+  const path = recommendedWalkingPath({ ...j01, recommended_branch: 0 }, '→', 'trace');
+  const [start, bend] = path;
+  const tip = path.at(-1), before = path.at(-2);
+  assert.ok(bend[0] < start[0]);
+  assert.ok(tip[1] > start[1] + 45);
+  assert.ok(tip[0] < before[0] && tip[1] > before[1]);
+  assert.deepEqual(tip, [331, 344]);
+  assert.deepEqual(parsePoints(mapRouteArrow(path, 8).stem), path);
+});
+
+test('J08 map trace follows the curved shared aisle until it splits toward stalls 14 and 9', () => {
+  const j08 = {
+    id: 'donut-east-via-2',
+    branches: ['↑', '←', '←', '↖'],
+    branch_labels: ['Right aisle', 'Stall 14', 'Far left: stall 9', 'Stall 4'],
+  };
+  const shared = [[516, 378], [495, 369], [473, 361], [448, 356], [419, 353]];
+  const near = recommendedWalkingPath({ ...j08, recommended_branch: 1 }, '←', 'trace');
+  const far = recommendedWalkingPath({ ...j08, recommended_branch: 2 }, '←', 'trace');
+  const tie = recommendedWalkingPath(j08, '←', 'trace');
+  assert.deepEqual(near.slice(0, shared.length), shared);
+  assert.deepEqual(far.slice(0, shared.length), shared);
+  assert.deepEqual(tie, shared);
+  assert.deepEqual(recommendedWalkingPath(j08, '←'), shared.slice(0, 2));
+  assert.ok(near.at(-1)[1] > tie.at(-1)[1], 'stall 14 branches south');
+  assert.ok(far.at(-1)[1] < tie.at(-1)[1], 'stall 9 curves back north');
+  assert.notDeepEqual(near.at(-1), far.at(-1));
+});
