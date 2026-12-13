@@ -255,8 +255,8 @@ async fn main() -> std::io::Result<()> {
         inputs.clone(),
     );
     tokio::spawn(
-        processor.run(input_rx, snapshot_tx, move |camera, at, counts| {
-            mqtt.publish(camera, at, counts)
+        processor.run(input_rx, snapshot_tx, move |camera, at, counts, routes| {
+            mqtt.publish(camera, at, counts, routes)
         }),
     );
 

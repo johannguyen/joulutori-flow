@@ -1,5 +1,9 @@
-use crate::coverage::AREAS;
+use crate::{
+    coverage::AREAS,
+    junctions::{RouteCounts, RouteZone, ROUTE_LAYOUT},
+};
 use serde::Serialize;
+use std::collections::BTreeMap;
 
 pub const REPORT_INTERVAL_SECS: u64 = 2;
 const WALK_SPEED_DECIMETRES_PER_SECOND: u64 = 12;
@@ -45,6 +49,7 @@ struct Stop {
     area: Area,
     metres_to_next: u16,
     dwell_secs: u16,
+    route_zones: &'static [RouteZone],
 }
 
 const fn stop(area: Area, metres_to_next: u16, dwell_secs: u16) -> Stop {
@@ -52,6 +57,23 @@ const fn stop(area: Area, metres_to_next: u16, dwell_secs: u16) -> Stop {
         area,
         metres_to_next,
         dwell_secs,
+        route_zones: match area {
+            Northwest => &[RouteZone::Stall9],
+            Info => &[RouteZone::Stall4],
+            NorthMarket => &[RouteZone::NorthWest, RouteZone::Stall47Left],
+            Northeast => &[RouteZone::NorthEast, RouteZone::Stall47Right],
+            Fountain => &[RouteZone::FountainSide, RouteZone::Stall24],
+            SouthAisle => &[RouteZone::Stall14],
+            MarketRing => &[RouteZone::EastAisle, RouteZone::SaunaNorth],
+            Stage => &[RouteZone::SaunaSouth],
+        },
+    }
+}
+
+const fn stall_34_stop(metres_to_next: u16, dwell_secs: u16) -> Stop {
+    Stop {
+        route_zones: &[RouteZone::Stall34],
+        ..stop(SouthAisle, metres_to_next, dwell_secs)
     }
 }
 
@@ -151,7 +173,7 @@ const GATES: [GateSchedule; 3] = [
                 stops: &[
                     stop(Stage, 30, 30),
                     stop(MarketRing, 28, 8),
-                    stop(SouthAisle, 24, 12),
+                    stall_34_stop(24, 12),
                     stop(Fountain, 14, 8),
                 ],
                 exit: Gate::Raatihuone,
@@ -271,6 +293,31 @@ impl Simulation {
         counts
     }
 
+    pub fn route_counts(&self) -> RouteCounts {
+        // Count modeled visitors where they actually are at this tick.
+        // Fine sections split an existing stop's time; they are not added to
+        // the broader camera totals or to the market's headcount.
+        let mut by_zone = BTreeMap::<RouteZone, u32>::new();
+        for visitor in &self.visitors {
+            let stop = &visitor.journey.stops[visitor.stop];
+            let duration = stop.time_to_next().max(1);
+            let remaining = visitor.next_move_at.saturating_sub(self.elapsed_secs);
+            let elapsed = duration.saturating_sub(remaining).min(duration - 1);
+            let slot = (elapsed as usize * stop.route_zones.len()) / duration as usize;
+            *by_zone.entry(stop.route_zones[slot]).or_default() += 1;
+        }
+        ROUTE_LAYOUT
+            .iter()
+            .map(|&(face, _, zones)| {
+                let readings = zones
+                    .iter()
+                    .map(|zone| *by_zone.get(zone).unwrap_or(&0))
+                    .collect();
+                (face.into(), readings)
+            })
+            .collect()
+    }
+
     pub fn flow(&self) -> GateFlow {
         self.gate_flow
             .iter()
@@ -309,6 +356,23 @@ mod tests {
         assert_eq!(sim.opening_queue().unwrap().waiting, 11);
         sim.advance_to(119);
         assert_eq!(sim.opening_queue(), None);
+    }
+
+    #[test]
+    fn demo_measures_the_two_right_routes_separately() {
+        let mut sim = Simulation::opening_demo();
+        assert_eq!(sim.route_counts()["fountain-stall-15"], [12, 0, 0]);
+        let mut saw_stall_14 = false;
+        let mut saw_stall_34 = false;
+        for second in 1..=240 {
+            sim.advance_to(second);
+            let counts = sim.route_counts();
+            let at_j02 = &counts["fountain-stall-15"];
+            assert_eq!(at_j02[1] + at_j02[2], sim.counts()[SouthAisle as usize]);
+            saw_stall_14 |= at_j02[1] > 0;
+            saw_stall_34 |= at_j02[2] > 0;
+        }
+        assert!(saw_stall_14 && saw_stall_34);
     }
 
     #[test]

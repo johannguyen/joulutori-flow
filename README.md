@@ -55,11 +55,11 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
 
 Open **Junction detector and manual controls** to try the geometry fixtures, adjust the manual sign preview, or place a camera on a custom map.
 
-The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. The map and kiosk show only the eight selected incoming faces. The named wayfinding faces show directions for their specific incoming approach, even when two destinations share an arrow. They do not highlight quieter aisles: the camera zones do not distinguish those named routes. The north entrance face uses separate fresh downstream counts to highlight the quieter of its two exits.
+The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. The map and kiosk show only the eight selected incoming faces. Each incoming screen compares its separately measured route counts. If the gap from the lowest count is less than 10% of the larger count, the counts are similar (including exact ties). One clear winner gets its own arrow. Similar best routes get a shared arrow only if they start in the same direction; otherwise the sign remains neutral. Missing or stale route counts also mean neutral.
 
 ### Walking in from the four gates
 
-Use **Walking approach** on the main map to trace an inward route and highlight the matching sign face when there is one. These lines are interpretations of the illustrated map, not live routing or measured pedestrian trajectories.
+These entrance paths explain which way each screen faces. They are interpretations of the illustrated map, not live routing or measured pedestrian trajectories.
 
 | Entrance | Inward walking approach | First mapped display |
 | --- | --- | --- |
@@ -99,9 +99,24 @@ The plan uses an exact minimum-set search over the proposed footprints in `src/c
 | C2 | `central` | A3 `north-market`, A6 `south-aisle`, A7 `market-ring` |
 | C3 | `east` | A4 `northeast`, A8 `stage` |
 
-Each camera publishes an occupancy snapshot to `joulutori/cameras/<camera-id>/occupancy` with QoS 1. Its JSON has a capture timestamp in Unix milliseconds and an `areas` object with one current nonnegative count per assigned area. The simulator sends this same message through the broker for each planned camera. The processor reads from the subscription, updates each area's latest count, and broadcasts shared map and sign state. A total appears after all eight areas have fresh counts. A congestion-aware sign returns to neutral if either exit lacks a fresh count. Reports expire after six seconds.
+Each camera publishes an occupancy snapshot to `joulutori/cameras/<camera-id>/occupancy` with QoS 1. Its JSON has a capture timestamp in Unix milliseconds and an `areas` object with one current nonnegative count per assigned area. The simulator sends this same message through the broker for each planned camera. The processor reads from the subscription, updates each area's latest count, and broadcasts shared map and sign state. A total appears after all eight areas have fresh counts. A sign returns to neutral without a complete fresh set of its own exit counts. Reports expire after six seconds.
 
 To use external camera publishers, start Compose with `CAMERA_SOURCE=live docker compose up --build -d`, or start the standalone server with `CAMERA_SOURCE=live cargo run --locked`. Both modes use the same MQTT contract. Override the topic prefix with `MQTT_TOPIC_PREFIX`. The standalone server uses `MQTT_HOST` and `MQTT_PORT` to connect to a broker other than `127.0.0.1:1883`.
+
+For route recommendations, an assigned publisher includes an optional `routes` object in the same MQTT report. Each value is an array of independent counts in the following order. A value of zero means the route was measured and empty; omit the face when it cannot be measured. Large-area counts are not used to fill any gaps.
+
+| Screen ID | Publisher | Count order |
+| --- | --- | --- |
+| `kauppakatu` | `west` | Stall 9, stall 14, stall 34 |
+| `fountain-stall-15` (J02) | `west` | Stall 4 road, right at stall 14, right at stall 34 |
+| `central` | `central` | Stall 4, stall 9, stall 34 |
+| `donut-east-via-2` | `central` | Right aisle, stall 14, far left toward stall 9, stall 4 |
+| `north-market` | `central` | Right aisle, left aisle |
+| `sauna-via-2` | `east` | Left aisle, right aisle |
+| `raatihuone-entry` | `west` | Fountain side, stall 24 side |
+| `stall-47-fork` | `central` | Left, right |
+
+For example, `"routes":{"fountain-stall-15":[12,5,1]}` recommends the signed route at stall 34. With `[12,11,10]`, it shows a plain right arrow. The simulator derives these readings from the visitors in its modeled lane sections. Live mode needs a camera adapter or another authorized publisher with independently calibrated counts; the prototype does not ship with a live camera feed. These publishers are schematic assignments.
 
 Publish a sample for C1 to the Docker broker. For the standalone broker, change `1884` to `1883`. Each camera must keep publishing fresh reports for the market total to remain visible.
 

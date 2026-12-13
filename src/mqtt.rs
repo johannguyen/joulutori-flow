@@ -1,5 +1,6 @@
 use crate::{
     coverage::{Camera, AREAS},
+    junctions::{route_layout, RouteCounts},
     processing::Input,
 };
 use rumqttc::{AsyncClient, Event, Incoming, MqttOptions, QoS, SubscribeReasonCode};
@@ -17,6 +18,8 @@ pub struct Config {
 pub struct CameraReport {
     pub captured_at_ms: u64,
     pub areas: BTreeMap<String, u32>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub routes: RouteCounts,
 }
 
 pub struct Publisher {
@@ -25,13 +28,26 @@ pub struct Publisher {
 }
 
 impl Publisher {
-    pub fn publish(&self, camera: &Camera, captured_at_ms: u64, counts: &[u32; AREAS.len()]) {
+    pub fn publish(
+        &self,
+        camera: &Camera,
+        captured_at_ms: u64,
+        counts: &[u32; AREAS.len()],
+        routes: &RouteCounts,
+    ) {
         let report = CameraReport {
             captured_at_ms,
             areas: camera
                 .areas
                 .iter()
                 .map(|&area| (AREAS[area].into(), counts[area]))
+                .collect(),
+            routes: routes
+                .iter()
+                .filter(|(face, _)| {
+                    route_layout(face).is_some_and(|(source, _)| source == camera.id)
+                })
+                .map(|(face, counts)| (face.clone(), counts.clone()))
                 .collect(),
         };
         let payload = serde_json::to_vec(&report).expect("camera report is serializable");

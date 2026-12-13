@@ -1,24 +1,19 @@
-use crate::{
-    coverage::AREAS,
-    visitor_boundary::{allows_approach, Point},
-};
-use joulutori_flow::route;
+use crate::visitor_boundary::{allows_approach, Point};
 use serde::Serialize;
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy)]
 struct Leg {
     id: &'static str,
     endpoint: Point,
     mount: Point,
-    downstream_area: usize,
 }
 
-const fn leg(id: &'static str, endpoint: Point, mount: Point, downstream_area: usize) -> Leg {
+const fn leg(id: &'static str, endpoint: Point, mount: Point) -> Leg {
     Leg {
         id,
         endpoint,
         mount,
-        downstream_area,
     }
 }
 
@@ -30,20 +25,20 @@ struct Junction {
     primary_labels: [Option<&'static str>; 2],
 }
 
-// Only the marked north entrance uses separate onward camera counts.
+// The north entrance derives its first-move arrows from the traced legs.
 const NORTH_ENTRANCE: Junction = Junction {
     display_id: 9,
     name: "North market aisle",
     position: (629, 303),
     legs: [
-        leg("north-market", (629, 269), (620, 278), 2),
-        leg("north-market-via-1", (600, 303), (610, 309), 2),
-        leg("north-market-via-2", (668, 303), (652, 309), 3),
+        leg("north-market", (629, 269), (620, 278)),
+        leg("north-market-via-1", (600, 303), (610, 309)),
+        leg("north-market-via-2", (668, 303), (652, 309)),
     ],
     primary_labels: [Some("Right aisle"), Some("Left aisle")],
 };
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SignSnapshot {
     pub id: &'static str,
     pub display_id: u8,
@@ -53,12 +48,16 @@ pub struct SignSnapshot {
     pub branches: Vec<&'static str>,
     pub branch_labels: Vec<Option<&'static str>>,
     pub direction: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recommended_branch: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub route_counts: Option<Vec<u32>>,
     pub decision_point: Point,
     pub arrival_point: Point,
 }
 
-// These signs give directions to named destinations, not lane-by-lane
-// congestion advice. Two destinations may start with the same turn.
+// Two destinations may share their first turn. A turn recommendation does not
+// identify a specific destination unless the direction is unique.
 struct WayfindingSign {
     display_id: u8,
     id: &'static str,
@@ -159,6 +158,8 @@ impl WayfindingSign {
             branches: self.routes.iter().map(|(arrow, _)| *arrow).collect(),
             branch_labels: self.routes.iter().map(|(_, label)| Some(*label)).collect(),
             direction: None,
+            recommended_branch: None,
+            route_counts: None,
             decision_point: self.decision,
             arrival_point: self.arrival,
         })
@@ -201,7 +202,7 @@ fn valid_mount(arrival: Point, mount: Point, decision: Point) -> bool {
 }
 
 impl Junction {
-    fn plate(&self, incoming: usize, counts: &[Option<u32>; AREAS.len()]) -> Option<SignSnapshot> {
+    fn plate(&self, incoming: usize) -> Option<SignSnapshot> {
         let arrival = &self.legs[incoming];
         let mut onward = self
             .legs
@@ -222,10 +223,6 @@ impl Junction {
             return None;
         }
         let branches = [first, second];
-        let direction = counts[first_leg.downstream_area]
-            .zip(counts[second_leg.downstream_area])
-            .and_then(|(first, second)| route(&[first, second], &[true, true], true))
-            .map(|index| branches[index]);
         let (x, y) = arrival.mount;
         Some(SignSnapshot {
             id: arrival.id,
@@ -239,18 +236,104 @@ impl Junction {
             } else {
                 vec![None; 2]
             },
-            direction,
+            direction: None,
+            recommended_branch: None,
+            route_counts: None,
             decision_point: self.position,
             arrival_point: arrival.endpoint,
         })
     }
 }
 
-pub fn signs(counts: &[Option<u32>; AREAS.len()]) -> Vec<SignSnapshot> {
+pub type RouteCounts = BTreeMap<String, Vec<u32>>;
+
+// A live source reports all the routes for one face in the same capture. It
+// must measure the individual onward lanes, not copy the large map area totals.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RouteZone {
+    Stall4,
+    Stall9,
+    Stall14,
+    Stall34,
+    EastAisle,
+    NorthWest,
+    NorthEast,
+    SaunaSouth,
+    SaunaNorth,
+    FountainSide,
+    Stall24,
+    Stall47Left,
+    Stall47Right,
+}
+
+use RouteZone::*;
+
+// Order matches each visitor board. The camera IDs are proposed source
+// assignments for the demo, not evidence of installed camera coverage.
+pub const ROUTE_LAYOUT: &[(&str, &str, &[RouteZone])] = &[
+    ("kauppakatu", "west", &[Stall9, Stall14, Stall34]),
+    ("fountain-stall-15", "west", &[Stall4, Stall14, Stall34]),
+    ("central", "central", &[Stall4, Stall9, Stall34]),
+    (
+        "donut-east-via-2",
+        "central",
+        &[EastAisle, Stall14, Stall9, Stall4],
+    ),
+    ("north-market", "central", &[NorthWest, NorthEast]),
+    ("sauna-via-2", "east", &[SaunaSouth, SaunaNorth]),
+    ("raatihuone-entry", "west", &[FountainSide, Stall24]),
+    ("stall-47-fork", "central", &[Stall47Left, Stall47Right]),
+];
+
+pub fn route_layout(id: &str) -> Option<(&'static str, usize)> {
+    ROUTE_LAYOUT
+        .iter()
+        .find(|(face, _, _)| *face == id)
+        .map(|&(_, source, zones)| (source, zones.len()))
+}
+
+// Difference as a share of the larger reading. Equal values (including zero)
+// are similar; exactly ten percent is not. Use u64 to avoid overflow.
+fn similar(first: u32, second: u32) -> bool {
+    first == second || u64::from(first.abs_diff(second)) * 10 < u64::from(first.max(second))
+}
+
+fn recommend(branches: &[&'static str], counts: &[u32]) -> (Option<&'static str>, Option<usize>) {
+    if counts.len() != branches.len() {
+        return (None, None);
+    }
+    let Some((best_index, &best)) = counts.iter().enumerate().min_by_key(|(_, count)| *count)
+    else {
+        return (None, None);
+    };
+    let direction = branches[best_index];
+    let mut shared = false;
+    for (index, &count) in counts.iter().enumerate() {
+        if index != best_index && similar(best, count) {
+            if branches[index] != direction {
+                return (None, None);
+            }
+            shared = true;
+        }
+    }
+    (Some(direction), (!shared).then_some(best_index))
+}
+
+pub fn signs(counts: &RouteCounts) -> Vec<SignSnapshot> {
     WAYFINDING_SIGNS
         .iter()
         .filter_map(WayfindingSign::plate)
-        .chain(NORTH_ENTRANCE.plate(0, counts))
+        .chain(NORTH_ENTRANCE.plate(0))
+        .map(|mut sign| {
+            if let Some(readings) = counts
+                .get(sign.id)
+                .filter(|r| r.len() == sign.branches.len())
+            {
+                (sign.direction, sign.recommended_branch) = recommend(&sign.branches, readings);
+                sign.route_counts = Some(readings.clone());
+            }
+            sign
+        })
         .collect()
 }
 
@@ -276,7 +359,7 @@ mod tests {
 
     #[test]
     fn only_the_eight_marked_approaches_publish_a_screen() {
-        let plates = signs(&[None; AREAS.len()]);
+        let plates = signs(&RouteCounts::new());
         let mut ids = std::collections::BTreeSet::new();
         let mut mounts = std::collections::HashSet::new();
         for sign in &plates {
@@ -305,7 +388,7 @@ mod tests {
 
     #[test]
     fn entrance_faces_publish_named_routes_in_the_visitors_frame() {
-        let plates = signs(&[Some(30); AREAS.len()]);
+        let plates = signs(&RouteCounts::new());
         for (id, arrows, labels) in [
             (
                 "raatihuone-entry",
@@ -367,8 +450,46 @@ mod tests {
     }
 
     #[test]
+    fn recommends_stall_34_or_the_shared_right_turn_from_independent_counts() {
+        let turns = ["↑", "→", "→"];
+        assert_eq!(recommend(&turns, &[12, 5, 1]), (Some("→"), Some(2)));
+        assert_eq!(recommend(&turns, &[12, 11, 10]), (Some("→"), None));
+        assert_eq!(recommend(&turns, &[12, 10, 9]), (Some("→"), Some(2)));
+        assert_eq!(recommend(&turns, &[12, 0, 0]), (Some("→"), None));
+        assert_eq!(recommend(&turns, &[10, 11, 50]), (None, None));
+        assert_eq!(recommend(&turns, &[1, 5, 12]), (Some("↑"), Some(0)));
+        assert_eq!(recommend(&turns, &[12, 1]), (None, None));
+    }
+
+    #[test]
+    fn every_screen_uses_each_independent_route_count() {
+        for empty in signs(&RouteCounts::new()) {
+            let (_, count) = route_layout(empty.id).unwrap();
+            assert_eq!(count, empty.branches.len());
+            assert!(empty.direction.is_none());
+            for winner in 0..count {
+                let mut readings = vec![20; count];
+                readings[winner] = 1;
+                let measured = signs(&RouteCounts::from([(empty.id.into(), readings)]));
+                let measured = measured.iter().find(|sign| sign.id == empty.id).unwrap();
+                assert_eq!(measured.recommended_branch, Some(winner));
+                assert_eq!(measured.direction, Some(empty.branches[winner]));
+            }
+        }
+        for &(_, _, zones) in ROUTE_LAYOUT {
+            assert_eq!(
+                zones
+                    .iter()
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .len(),
+                zones.len()
+            );
+        }
+    }
+
+    #[test]
     fn north_gate_screen_shows_left_and_right_to_arriving_visitors() {
-        let plates = signs(&[None; AREAS.len()]);
+        let plates = signs(&RouteCounts::new());
         let gate = plates
             .iter()
             .find(|sign| sign.id == "north-market")
@@ -380,15 +501,12 @@ mod tests {
         );
         assert_eq!(gate.direction, None);
 
-        let mut counts = [None; AREAS.len()];
-        counts[2] = Some(30); // west (right)
-        counts[3] = Some(10); // east (left)
-        assert_eq!(
-            NORTH_ENTRANCE.plate(0, &counts).unwrap().direction,
-            Some("←")
-        );
-        counts[3] = None;
-        assert_eq!(NORTH_ENTRANCE.plate(0, &counts).unwrap().direction, None);
+        let measured = signs(&RouteCounts::from([("north-market".into(), vec![30, 10])]));
+        let measured = measured
+            .iter()
+            .find(|sign| sign.id == "north-market")
+            .unwrap();
+        assert_eq!(measured.direction, Some("←"));
     }
 
     #[test]
@@ -399,9 +517,9 @@ mod tests {
             ..*source
         };
         fake.legs[0].mount = fake.position;
-        assert!(fake.plate(0, &[None; AREAS.len()]).is_none());
+        assert!(fake.plate(0).is_none());
         fake.legs[0].mount = source.legs[0].mount;
         fake.legs[1].endpoint = fake.legs[0].endpoint;
-        assert!(fake.plate(0, &[None; AREAS.len()]).is_none());
+        assert!(fake.plate(0).is_none());
     }
 }

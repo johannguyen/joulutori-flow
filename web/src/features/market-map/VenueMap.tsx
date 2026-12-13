@@ -9,8 +9,6 @@ import type { AreaCounts } from './cameraOccupancy';
 import { AreaCountsLayer, CoverageLayer } from './CoverageLayer';
 import { MAP_WIDTH, mapPoint } from './mapCoordinates';
 import { visitorClipPath } from './visitorBoundary';
-import { GateApproachLayer } from './GateApproachLayer';
-import type { GateApproach } from './GateApproachLayer';
 
 interface CrowdProps {
   counts: AreaCounts | null;
@@ -54,13 +52,12 @@ interface Props {
   peoplePerDot: number;
   connected: boolean;
   showCoverage: boolean;
-  gateApproach?: GateApproach;
   selectedCamera: number | null;
   onCameraSelect: (index: number) => void;
 }
 
 export function VenueMap({
-  signs, cameras, counts, openingQueue, peoplePerDot, connected, showCoverage, gateApproach, selectedCamera, onCameraSelect,
+  signs, cameras, counts, openingQueue, peoplePerDot, connected, showCoverage, selectedCamera, onCameraSelect,
 }: Props) {
   return (
     <figure className="venue" aria-label="Market map with people, cameras, and directions">
@@ -73,7 +70,6 @@ export function VenueMap({
       <CoverageLayer cameras={cameras} selectedCamera={selectedCamera} visible={showCoverage} />
       <CrowdLayer counts={counts} peoplePerDot={peoplePerDot} openingQueue={openingQueue} />
       <AreaCountsLayer cameras={cameras} counts={counts} openingQueue={openingQueue} />
-      {gateApproach && <GateApproachLayer approach={gateApproach} />}
       <div className="equipment">
         {groupSigns(signs).map(([first]) => (
           <span key={first.display_id} className="junction-decision-point" style={mapPoint(...first.decision_point)}
@@ -98,7 +94,7 @@ export function VenueMap({
               }} />
               <a className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}
                 href={`/junction?id=${encodeURIComponent(id)}`}
-                data-directed={recommended !== null} data-gate-face={gateApproach?.faceId === id}
+                data-directed={recommended !== null}
                 aria-label={label} title={label}>
                 <DirectionSign sign={sign} direction={recommended} />
               </a>
