@@ -80,7 +80,7 @@ test('the C2 overlay covers three distinct walking zones, not large rectangles o
   const anchors = [
     [2, [[629, 269], [605, 297], [665, 337]]], // A3, north gate and aisle branches
     [5, [[410, 395], [418, 462], [355, 592]]], // A6, central and southern aisle
-    [6, [[513, 407], [595, 484], [657, 562]]], // A7, ring and sauna approach
+    [6, [[513, 407], [595, 484], [657, 529]]], // A7, stalls 34–46 aisle
   ];
   for (const [area, corridor] of anchors) {
     for (const [x, y] of corridor) {
@@ -91,7 +91,7 @@ test('the C2 overlay covers three distinct walking zones, not large rectangles o
       }
     }
   }
-  for (const point of [[486, 309], [372, 461], [320, 542], [585, 391], [645, 541]]) {
+  for (const point of [[486, 309], [372, 461], [320, 542], [585, 391], [645, 562]]) {
     assert.deepEqual(owners(point), [], point.join(', '));
   }
 });
@@ -129,5 +129,19 @@ test('A6 meets A5 across the aisle north of stalls 14 and 15, with no gap or ove
     const x = 348 - 3 * (y - 372);
     assert.deepEqual(owners([x - 0.1, y]), [4]);
     assert.deepEqual(owners([x + 0.1, y]), [5]);
+  }
+});
+
+test('A7 serves the fronts of stalls 34–46 without extending into the sauna approach', () => {
+  const fronts = {
+    34: [499, 398], 35: [505, 421], 36: [526, 454], 37: [548, 486],
+    38: [575, 506], 39: [613, 520], 40: [646, 531], 41: [648, 504],
+    42: [623, 494], 43: [580, 471], 44: [553, 445], 45: [533, 410], 46: [531, 371],
+  };
+  for (const [stall, point] of Object.entries(fronts)) {
+    assert.deepEqual(owners(point), [6], `stall ${stall} front`);
+  }
+  for (const point of [[633, 562], [657, 562], [542, 550], [581, 573]]) {
+    assert.ok(!owners(point).includes(6), `outside A7 at ${point.join(', ')}`);
   }
 });
