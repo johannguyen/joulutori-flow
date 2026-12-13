@@ -31,6 +31,7 @@ pub struct MapSnapshot {
     pub counts: [Option<u32>; AREAS.len()],
     pub total: Option<u64>,
     pub gate_flow: Option<GateFlow>,
+    pub entrance_counts: Option<[u32; AREAS.len()]>,
     pub opening_queue: Option<OpeningQueue>,
     pub signs: Vec<SignSnapshot>,
 }
@@ -40,13 +41,14 @@ pub fn preview_frame(frame: u64) -> Option<MapSnapshot> {
     if seconds > 3600 {
         return None;
     }
-    let mut simulation = Simulation::opening_demo();
+    let mut simulation = Simulation::default();
     simulation.advance_to(seconds);
     let mut snapshot = Processor::new(true).snapshot(now_ms(), 0);
     snapshot.running = true;
     snapshot.counts = simulation.counts().map(Some);
     snapshot.total = total(&snapshot.counts);
     snapshot.gate_flow = Some(simulation.flow());
+    snapshot.entrance_counts = Some(simulation.entrance_counts());
     snapshot.opening_queue = simulation.opening_queue();
     snapshot.signs = signs(&simulation.route_counts());
     Some(snapshot)
@@ -87,6 +89,7 @@ pub struct Processor {
     route_readings: BTreeMap<String, (u64, Vec<u32>)>,
     pending_frame: Option<PendingFrame>,
     gate_flow: Option<GateFlow>,
+    entrance_counts: Option<[u32; AREAS.len()]>,
     opening_queue: Option<OpeningQueue>,
 }
 
@@ -95,6 +98,7 @@ struct PendingFrame {
     counts: [Option<u32>; AREAS.len()],
     routes: RouteCounts,
     gate_flow: GateFlow,
+    entrance_counts: [u32; AREAS.len()],
     opening_queue: Option<OpeningQueue>,
 }
 
@@ -110,6 +114,7 @@ impl Processor {
             route_readings: BTreeMap::new(),
             pending_frame: None,
             gate_flow: None,
+            entrance_counts: None,
             opening_queue: None,
         }
     }
@@ -142,6 +147,7 @@ impl Processor {
                 reported_total
             },
             gate_flow: reported_total.and(self.gate_flow),
+            entrance_counts: reported_total.and(self.entrance_counts),
             opening_queue: reported_total.and(self.opening_queue),
             signs: signs(&routes),
         }
@@ -195,6 +201,7 @@ impl Processor {
                         .map(|(id, counts)| (id, (captured, counts)))
                         .collect();
                     self.gate_flow = Some(frame.gate_flow);
+                    self.entrance_counts = Some(frame.entrance_counts);
                     self.opening_queue = frame.opening_queue;
                 }
                 self.pending_frame = None;
@@ -226,6 +233,7 @@ impl Processor {
                 self.route_readings.clear();
                 self.pending_frame = None;
                 self.gate_flow = None;
+                self.entrance_counts = None;
                 self.opening_queue = None;
             }
             Input::Broker(connected) => {
@@ -235,6 +243,7 @@ impl Processor {
                     self.route_readings.clear();
                     self.pending_frame = None;
                     self.gate_flow = None;
+                    self.entrance_counts = None;
                     self.opening_queue = None;
                 }
             }
@@ -265,7 +274,7 @@ impl Processor {
                     let reconnecting = matches!(input, Input::Broker(true)) && !self.mqtt_connected;
                     self.apply(input, now);
                     if starting {
-                        simulation = if self.junction_test { Simulation::default() } else { Simulation::opening_demo() };
+                        simulation = Simulation::default();
                         simulation_clock = time::Instant::now();
                     }
                     if starting || reconnecting { timer.reset_immediately(); }
@@ -282,6 +291,7 @@ impl Processor {
                             counts: [None; AREAS.len()],
                             routes: RouteCounts::new(),
                             gate_flow: simulation.flow(),
+                            entrance_counts: simulation.entrance_counts(),
                             opening_queue: simulation.opening_queue(),
                         });
                         let counts = simulation.counts();
@@ -301,6 +311,7 @@ impl Processor {
                     next.mqtt_connected,
                     next.counts,
                     next.gate_flow,
+                    next.entrance_counts,
                     next.opening_queue,
                     &next.signs,
                 ) == (
@@ -309,6 +320,7 @@ impl Processor {
                     previous.mqtt_connected,
                     previous.counts,
                     previous.gate_flow,
+                    previous.entrance_counts,
                     previous.opening_queue,
                     &previous.signs,
                 ) {
@@ -384,42 +396,34 @@ mod tests {
     }
 
     #[test]
-    fn opening_queue_remains_visible_without_a_sign_at_the_queue() {
-        for frame in 0..=30 {
-            let snapshot = preview_frame(frame).unwrap();
-            let queue = snapshot.opening_queue.unwrap();
-            assert_eq!(queue.waiting, 12);
-            assert_eq!(queue.area, 1);
-            assert!(!snapshot.signs.iter().any(|sign| sign.id == "donut-west"));
-            let gate_fork = snapshot
-                .signs
-                .iter()
-                .find(|sign| sign.id == "kauppakatu")
-                .unwrap();
-            assert_eq!(gate_fork.branches, ["→", "↑", "↑"]);
-            assert_eq!(gate_fork.route_counts.as_ref().unwrap().len(), 3);
-        }
-    }
+    fn preview_starts_empty_and_arrivals_show_only_near_their_gates() {
+        let start = preview_frame(0).unwrap();
+        assert_eq!(start.total, Some(0));
+        assert_eq!(start.counts, [Some(0); AREAS.len()]);
+        assert_eq!(start.gate_flow, Some(GateFlow::default()));
+        assert_eq!(start.opening_queue, None);
 
-    #[test]
-    fn opening_queue_is_counted_but_does_not_influence_a_sign() {
-        let opening = preview_frame(0).unwrap();
-        assert_eq!(opening.opening_queue.unwrap().waiting, 12);
-        assert_eq!(opening.counts[1], Some(12));
-        assert_eq!(opening.total, Some(12));
-        assert!(opening.signs.iter().all(|sign| sign
+        let early = preview_frame(4).unwrap(); // Eight seconds after Start.
+        assert_eq!(early.entrance_counts.unwrap().map(Some), early.counts);
+        assert!(early.total.unwrap() > 0);
+        assert_eq!(early.counts[1], Some(0));
+        assert!(early.signs.iter().all(|sign| sign
             .route_counts
             .as_ref()
             .unwrap()
             .iter()
             .all(|count| *count == 0)));
-        assert!(opening
-            .signs
-            .iter()
-            .find(|sign| sign.display_id == 2)
-            .unwrap()
-            .direction
-            .is_none());
+    }
+
+    #[test]
+    fn cafe_queue_is_visible_only_after_arrivals_reach_the_cafe() {
+        assert_eq!(preview_frame(10).unwrap().opening_queue, None);
+        let snapshot = preview_frame(11).unwrap();
+        let queue = snapshot.opening_queue.unwrap();
+        assert_eq!(queue.waiting, 1);
+        assert_eq!(queue.area, 1);
+        assert_eq!(snapshot.counts[1], Some(1));
+        assert!(!snapshot.signs.iter().any(|sign| sign.id == "donut-west"));
     }
 
     fn report(readings: &[(&str, u32)], at: u64) -> CameraReport {
@@ -516,6 +520,7 @@ mod tests {
                 entered: 260,
                 exited: 5,
             },
+            entrance_counts: [0; AREAS.len()],
             opening_queue: None,
         });
         processor.apply(
@@ -569,6 +574,7 @@ mod tests {
                 entered: 260,
                 exited: 5,
             },
+            entrance_counts: [0; AREAS.len()],
             opening_queue: None,
         });
         processor.apply(

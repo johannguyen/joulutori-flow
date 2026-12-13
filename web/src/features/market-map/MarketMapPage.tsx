@@ -43,7 +43,7 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
             <h1>Joulutori Flow</h1>
             {queue && (
               <p className="opening-queue" id="opening-queue">
-                <strong>Opening queue</strong> · {queue.waiting} waiting near the café
+                <strong>Café queue</strong> · {queue.waiting} waiting near the café
               </p>
             )}
           </div>
@@ -57,6 +57,7 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
           cameras={cameras}
           counts={counts}
           openingQueue={queue}
+          entranceCounts={live?.entrance_counts ?? null}
           peoplePerDot={peoplePerDot}
           connected={live !== null}
           total={live?.total ?? null}

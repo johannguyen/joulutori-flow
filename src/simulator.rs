@@ -8,9 +8,11 @@ use std::collections::BTreeMap;
 pub const REPORT_INTERVAL_SECS: u64 = 2;
 const WALK_SPEED_DECIMETRES_PER_SECOND: u64 = 12;
 const EXIT_HEADWAY_SECS: u64 = 2;
-const OPENING_WARMUP_SECS: u64 = 55;
-const OPENING_ARRIVAL_HEADWAY_SECS: u64 = 3;
-const OPENING_QUEUE_SIZE: u64 = 12;
+// The first 12 m of each journey is the approach just inside its gate.
+const ENTRANCE_WALK_SECS: u64 = 10;
+// Deterministic short and long gaps mimic small groups without changing
+// the average gate rate. Each gate starts at a different point in the pattern.
+const ARRIVAL_GAP_OFFSETS: [i64; 4] = [-2, 1, -1, 2];
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize)]
 pub struct GateFlow {
@@ -102,17 +104,6 @@ struct Journey {
     exit: Gate,
 }
 
-static OPENING_QUEUE_JOURNEY: Journey = Journey {
-    stops: &[
-        stall_4_stop(24, 0),
-        stop(Info, 28, 120),
-        stop(NorthMarket, 24, 8),
-        stop(MarketRing, 26, 20),
-        stop(Stage, 23, 8),
-    ],
-    exit: Gate::Southeast,
-};
-
 struct GateSchedule {
     gate: Gate,
     first_arrival: u64,
@@ -196,7 +187,7 @@ const GATES: [GateSchedule; 4] = [
             Journey {
                 stops: &[
                     stop(NorthMarket, 28, 8),
-                    stop(Info, 24, 12),
+                    stop(Info, 24, 0),
                     stall_4_stop(17, 5),
                 ],
                 exit: Gate::Kauppakatu,
@@ -216,31 +207,41 @@ const GATES: [GateSchedule; 4] = [
 struct Visitor {
     journey: &'static Journey,
     stop: usize,
+    admitted_at: u64,
     next_move_at: u64,
 }
 
-#[derive(Default)]
 pub struct Simulation {
     elapsed_secs: u64,
-    warmup_secs: u64,
     visitors: Vec<Visitor>,
     gate_flow: [GateFlow; GATES.len()],
-    regular_arrivals: [usize; GATES.len()],
+    arrivals: [usize; GATES.len()],
+    next_arrival_at: [u64; GATES.len()],
     next_exit_at: [u64; GATES.len()],
 }
 
-impl Simulation {
-    pub fn opening_demo() -> Self {
-        let mut simulation = Self {
-            warmup_secs: OPENING_WARMUP_SECS,
-            ..Self::default()
-        };
-        simulation.advance_to(0);
-        simulation
+impl Default for Simulation {
+    fn default() -> Self {
+        Self {
+            elapsed_secs: 0,
+            visitors: Vec::new(),
+            gate_flow: [GateFlow::default(); GATES.len()],
+            arrivals: [0; GATES.len()],
+            next_arrival_at: GATES.map(|schedule| schedule.first_arrival),
+            next_exit_at: [0; GATES.len()],
+        }
     }
+}
 
+impl Visitor {
+    fn near_entrance(&self, now: u64) -> bool {
+        self.stop == 0 && now - self.admitted_at < ENTRANCE_WALK_SECS
+    }
+}
+
+impl Simulation {
     pub fn advance_to(&mut self, elapsed_secs: u64) {
-        while self.elapsed_secs < self.warmup_secs + elapsed_secs {
+        while self.elapsed_secs < elapsed_secs {
             self.elapsed_secs += 1;
             self.step(self.elapsed_secs);
         }
@@ -266,26 +267,20 @@ impl Simulation {
             false
         });
 
-        if now <= self.warmup_secs {
-            let since_first = now - 1;
-            if since_first % OPENING_ARRIVAL_HEADWAY_SECS == 0
-                && since_first / OPENING_ARRIVAL_HEADWAY_SECS < OPENING_QUEUE_SIZE
-            {
-                self.admit(Gate::Kauppakatu, &OPENING_QUEUE_JOURNEY, now);
-            }
-            return;
-        }
-
-        let demo_time = now - self.warmup_secs;
         for schedule in &GATES {
-            if demo_time < schedule.first_arrival
-                || (demo_time - schedule.first_arrival) % schedule.arrival_headway != 0
-            {
+            let gate = schedule.gate as usize;
+            if now != self.next_arrival_at[gate] {
                 continue;
             }
-            let gate = schedule.gate as usize;
-            let journey = &schedule.journeys[self.regular_arrivals[gate] % schedule.journeys.len()];
-            self.regular_arrivals[gate] += 1;
+            let arrival = self.arrivals[gate];
+            let journey = &schedule.journeys[arrival % schedule.journeys.len()];
+            let offset = ARRIVAL_GAP_OFFSETS[(arrival + gate) % ARRIVAL_GAP_OFFSETS.len()];
+            self.next_arrival_at[gate] = now
+                + schedule
+                    .arrival_headway
+                    .saturating_add_signed(offset)
+                    .max(1);
+            self.arrivals[gate] += 1;
             self.admit(schedule.gate, journey, now);
         }
     }
@@ -295,6 +290,7 @@ impl Simulation {
         self.visitors.push(Visitor {
             journey,
             stop: 0,
+            admitted_at: now,
             next_move_at: now + journey.stops[0].time_to_next(),
         });
     }
@@ -305,9 +301,7 @@ impl Simulation {
             .iter()
             .filter(|visitor| {
                 let stop = &visitor.journey.stops[visitor.stop];
-                std::ptr::eq(visitor.journey, &OPENING_QUEUE_JOURNEY)
-                    && stop.area == Info
-                    && self.elapsed_secs < visitor.next_move_at - stop.walk_secs()
+                stop.area == Info && self.elapsed_secs < visitor.next_move_at - stop.walk_secs()
             })
             .count() as u32;
         (waiting > 0).then_some(OpeningQueue {
@@ -324,6 +318,17 @@ impl Simulation {
         counts
     }
 
+    // A subset of the camera headcounts, used only to place dots by the gates.
+    pub fn entrance_counts(&self) -> [u32; AREAS.len()] {
+        let mut counts = [0; AREAS.len()];
+        for visitor in &self.visitors {
+            if visitor.near_entrance(self.elapsed_secs) {
+                counts[visitor.journey.stops[0].area as usize] += 1;
+            }
+        }
+        counts
+    }
+
     pub fn route_counts(&self) -> RouteCounts {
         // Count modeled visitors where they actually are at this tick.
         // Fine sections split an existing stop's time; they are not added to
@@ -331,7 +336,7 @@ impl Simulation {
         let mut by_zone = BTreeMap::<RouteZone, u32>::new();
         for visitor in &self.visitors {
             let stop = &visitor.journey.stops[visitor.stop];
-            if stop.route_zones.is_empty() {
+            if stop.route_zones.is_empty() || visitor.near_entrance(self.elapsed_secs) {
                 continue;
             }
             let duration = stop.time_to_next().max(1);
@@ -386,47 +391,54 @@ mod tests {
     use super::*;
 
     #[test]
-    fn opening_queue_is_built_by_gate_arrivals_and_drains_gradually() {
-        let mut sim = Simulation::opening_demo();
-        assert_eq!(
-            sim.flow(),
-            GateFlow {
-                entered: 12,
-                exited: 0
-            }
-        );
-        assert_eq!(sim.counts()[Info as usize], 12);
-        for second in 0..=60 {
-            sim.advance_to(second);
-            assert_eq!(sim.opening_queue().unwrap().waiting, 12);
-            let flow = sim.flow();
-            assert_eq!(
-                sim.counts().into_iter().map(u64::from).sum::<u64>(),
-                flow.entered - flow.exited
-            );
-        }
-        sim.advance_to(86);
-        assert_eq!(sim.opening_queue().unwrap().waiting, 11);
-        sim.advance_to(119);
+    fn market_starts_empty_and_cafe_queue_builds_only_after_walking() {
+        let mut sim = Simulation::default();
+        assert_eq!(sim.flow(), GateFlow::default());
+        assert_eq!(sim.counts(), [0; AREAS.len()]);
+        assert_eq!(sim.entrance_counts(), [0; AREAS.len()]);
+        sim.advance_to(20);
+        assert!(sim.flow().entered > 0);
+        assert_eq!(sim.counts()[Info as usize], 0);
         assert_eq!(sim.opening_queue(), None);
+        sim.advance_to(21);
+        assert_eq!(sim.counts()[Info as usize], 1);
+        assert_eq!(sim.opening_queue().unwrap().waiting, 1);
+        sim.advance_to(28);
+        assert!(sim.opening_queue().unwrap().waiting > 1);
     }
 
     #[test]
-    fn stall_4_walkers_are_measured_separately_from_cafe_frontage() {
-        let mut sim = Simulation::opening_demo();
-        assert_eq!(sim.counts()[Info as usize], 12);
+    fn arrivals_build_up_in_gate_areas_before_the_interior() {
+        let mut sim = Simulation::default();
+        sim.advance_to(8);
+        let counts = sim.counts();
+        assert_eq!(counts, sim.entrance_counts());
+        for (gate, area) in [Northwest, Fountain, Stage, NorthMarket]
+            .into_iter()
+            .enumerate()
+        {
+            assert!(counts[area as usize] > 0);
+            assert_eq!(
+                u64::from(counts[area as usize]),
+                sim.gate_flow[gate].entered
+            );
+        }
+        assert!(counts[Northwest as usize] > counts[Stage as usize]);
         assert!(sim
             .route_counts()
             .values()
-            .all(|route| route.iter().all(|count| *count == 0)));
-        sim.advance_to(2);
-        assert_eq!(sim.counts()[Info as usize], 12);
-        assert_eq!(sim.route_counts()["fountain-stall-15"][0], 1);
+            .flatten()
+            .all(|count| *count == 0));
+
+        sim.advance_to(12);
+        assert!(sim.entrance_counts()[Northwest as usize] < sim.counts()[Northwest as usize]);
+        assert!(sim.route_counts()["fountain-stall-15"][0] > 0);
+        assert_eq!(sim.counts()[Info as usize], 0);
     }
 
     #[test]
     fn demo_measures_the_two_right_routes_separately() {
-        let mut sim = Simulation::opening_demo();
+        let mut sim = Simulation::default();
         assert_eq!(sim.route_counts()["fountain-stall-15"], [0, 0, 0]);
         let mut saw_stall_14 = false;
         let mut saw_stall_34 = false;
@@ -453,13 +465,12 @@ mod tests {
 
     #[test]
     fn busy_demo_admits_visitors_at_all_four_gates_in_the_first_minute() {
-        let mut sim = Simulation::opening_demo();
-        let warmup = sim.gate_flow;
+        let mut sim = Simulation::default();
         sim.advance_to(60);
-        let arrivals = std::array::from_fn::<_, { GATES.len() }, _>(|index| {
-            sim.gate_flow[index].entered - warmup[index].entered
-        });
-        assert_eq!(arrivals, [15, 10, 11, 12]); // Kauppakatu, Raatihuone, southeast, north
+        let arrivals = sim.gate_flow.map(|gate| gate.entered);
+        assert!(arrivals.iter().all(|&arrivals| arrivals >= 9));
+        assert!(arrivals[Gate::Kauppakatu as usize] > arrivals[Gate::Raatihuone as usize]);
+        assert!((46..=50).contains(&arrivals.iter().sum::<u64>()));
     }
 
     #[test]
@@ -481,7 +492,13 @@ mod tests {
         for second in 0..900 {
             sim.advance_to(second);
             let flow = sim.flow();
-            let occupancy: u64 = sim.counts().into_iter().map(u64::from).sum();
+            let counts = sim.counts();
+            let occupancy: u64 = counts.into_iter().map(u64::from).sum();
+            assert!(sim
+                .entrance_counts()
+                .into_iter()
+                .zip(counts)
+                .all(|(near, total)| near <= total));
             assert_eq!(occupancy, flow.entered - flow.exited);
             for (now, before) in sim.gate_flow.iter().zip(prior) {
                 assert!(now.entered - before.entered <= 1);
