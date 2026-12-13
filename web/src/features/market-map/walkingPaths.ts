@@ -8,12 +8,16 @@ type Path = readonly [Point, Point, ...Point[]];
 const j08OpenNorthAisle: Path = [[533, 322], [555, 320], [577, 308], [613, 309]];
 const j14WestboundExit: Path = [[533, 322], [526, 334], [520, 354]];
 
+// The two westbound choices from J08 share the curved aisle immediately
+// below the café. They split at the opening east of stall 14.
+const j08CafeAisle: Path = [[516, 378], [495, 369], [473, 361], [448, 356], [419, 353]];
+
 // Hand-traced aisle centerlines on the bundled 1050 × 668 site map, from
 // each decision point to beyond the next turn. These are schematic demo
 // paths, not a survey of installed stands or an emergency routing graph.
 export const walkingPaths: Readonly<Record<string, Readonly<Record<string, Path>>>> = {
   kauppakatu: {
-    'Stall 9': [[367, 289], [348, 290], [348, 324]],
+    'Stall 9': [[367, 289], [357, 291], [349, 297], [348, 309], [343, 326], [331, 344]],
     'Stall 14': [[367, 289], [375, 289], [375, 369]],
     'Stall 34': [[367, 289], [375, 289], [375, 357], [475, 362], [505, 367], [505, 399]],
   },
@@ -29,8 +33,8 @@ export const walkingPaths: Readonly<Record<string, Readonly<Record<string, Path>
   },
   'donut-east-via-2': {
     'Right aisle': [[516, 378], [520, 354], [526, 334], ...j08OpenNorthAisle],
-    'Stall 14': [[516, 378], [483, 368], [413, 368], [405, 384], [405, 403]],
-    'Far left: stall 9': [[516, 378], [483, 368], [413, 368], [349, 365], [336, 351]],
+    'Stall 14': [...j08CafeAisle, [410, 367], [407, 383], [407, 405]],
+    'Far left: stall 9': [...j08CafeAisle, [377, 351], [353, 349], [339, 340], [343, 326]],
     'Stall 4': [[516, 378], [512, 362], [479, 357], [382, 341], [365, 316], [365, 275]],
   },
   'north-market': {
@@ -55,7 +59,11 @@ export const walkingPaths: Readonly<Record<string, Readonly<Record<string, Path>
 
 type RouteSelection = Pick<JunctionSign, 'id' | 'branches' | 'branch_labels' | 'recommended_branch'>;
 
-export function recommendedWalkingPath(sign: RouteSelection, direction: Direction | null): Path | null {
+export function recommendedWalkingPath(
+  sign: RouteSelection,
+  direction: Direction | null,
+  view: 'symbol' | 'trace' = 'symbol',
+): Path | null {
   if (!direction || !Object.hasOwn(walkingPaths, sign.id)) return null;
   const paths = walkingPaths[sign.id];
   const byIndex = (index: number) => {
@@ -69,11 +77,19 @@ export function recommendedWalkingPath(sign: RouteSelection, direction: Directio
   if (eligible.length === 1) return eligible[0];
   const first = eligible[0];
   if (!first) return null;
-  // For a shared direction, show only a verified common first segment.
-  // Never pick one downstream route just to draw a more specific arrow.
+  // For a tie, never draw beyond the point where the mapped routes split.
+  // The small symbol keeps the generic first heading; the full-size trace
+  // follows every bend of the verified common aisle.
   const same = (a: Point, b: Point) => a[0] === b[0] && a[1] === b[1];
-  return eligible.every(path => path && same(path[0], first[0]) && same(path[1], first[1]))
-    ? [first[0], first[1]] : null;
+  if (!eligible.every(path => path && same(path[0], first[0]) && same(path[1], first[1]))) return null;
+  const common: [Point, Point, ...Point[]] = [first[0], first[1]];
+  if (view === 'trace') {
+    for (let i = 2; i < first.length; i++) {
+      if (!eligible.every(path => path?.[i] && same(path[i], first[i]))) break;
+      common.push(first[i]);
+    }
+  }
+  return common;
 }
 
 function segments(path: Path) {

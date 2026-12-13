@@ -86,6 +86,7 @@ export function VenueMap({
           const heading = Math.atan2(dy, dx);
           const recommended = connected ? direction : null;
           const path = recommendedWalkingPath(sign, recommended);
+          const trace = recommendedWalkingPath(sign, recommended, 'trace');
           const destination = sign.recommended_branch == null ? null : sign.branch_labels[sign.recommended_branch];
           const state = path && recommended ? destination ?? directionHeadings[recommended] : 'neutral';
           const label = `${code} · ${name} · from ${arrivalSide(sign)} · ${state} · open monitor`;
@@ -102,7 +103,7 @@ export function VenueMap({
                 aria-label={label} title={label}>
                 <MapRouteSign path={path} />
               </a>
-              {path && <MapRouteTrace path={path} />}
+              {trace && <MapRouteTrace path={trace} />}
             </div>
           );
         })}
