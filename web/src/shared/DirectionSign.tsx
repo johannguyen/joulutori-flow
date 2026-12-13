@@ -1,4 +1,5 @@
 import type { Direction } from '../live-map/protocol';
+import { roadArrow } from './roadArrows';
 
 const headings: Record<Direction, string> = {
   '←': 'left', '→': 'right', '↑': 'straight ahead', '↓': 'back',
@@ -35,12 +36,25 @@ export function DirectionSign({ className, junctionId, branches, labels, directi
       data-directed={direction !== null}
       data-recommended-direction={direction ?? undefined}
     >
-      {branches.length === 0 ? '–' : branches.map((branch, index) => (
-        <span key={`${branch}-${index}`} className="plate-arrow" data-direction={branch} data-recommended={branch === direction} aria-hidden="true">
-          <span className="plate-glyph">{branch}</span>
-          {labels[index] && <span className="plate-label">{labels[index]}</span>}
-        </span>
-      ))}
+      {branches.length === 0 ? '–' : branches.map((branch, index) => {
+        const destination = labels[index] ?? null;
+        const arrow = roadArrow(junctionId, branch, destination);
+        return (
+          <span key={`${branch}-${index}`} className="plate-arrow" data-direction={branch} data-recommended={branch === direction} aria-hidden="true">
+            <span className="plate-glyph">
+              {arrow ? (
+                <svg className="road-arrow" viewBox="0 0 48 32" width="1em" height=".8em"
+                  aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
+                  strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points={arrow.stem} />
+                  <polyline points={arrow.head} />
+                </svg>
+              ) : branch}
+            </span>
+            {destination && <span className="plate-label">{destination}</span>}
+          </span>
+        );
+      })}
     </span>
   );
 }
