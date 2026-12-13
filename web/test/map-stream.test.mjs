@@ -115,3 +115,29 @@ test('rejects a collapsed junction approach or a display placed on the decision 
     assert.equal(decodeMapSnapshot(JSON.stringify({ ...validSnapshot, signs: [invalid] })), null);
   }
 });
+
+test('three named routes can share a right-turn arrow without an ambiguous recommendation', () => {
+  const sign = {
+    ...validSnapshot.signs[0],
+    branches: ['↑', '→', '→'],
+    branch_labels: ['Stall 4 road', 'Turn right at stall 14', 'Turn right at stall 34'],
+    direction: null,
+  };
+  const decode = item => decodeMapSnapshot(JSON.stringify({ ...validSnapshot, signs: [item] }));
+  assert.deepEqual(decode(sign).signs, [sign]);
+  assert.equal(decode({ ...sign, direction: '→' }), null);
+  assert.equal(decode({ ...sign, branch_labels: ['Stall 4 road', 'Right', 'Right'] }), null);
+  assert.equal(decode({ ...sign, branch_labels: ['Stall 4 road', 'Right'] }), null);
+});
+
+test('allows four explicitly named options but rejects a fifth', () => {
+  const sign = {
+    ...validSnapshot.signs[0],
+    branches: ['→', '←', '←', '↖'],
+    branch_labels: ['Right aisle', 'Stall 14', 'Far left: stall 9', 'Stall 4'],
+    direction: null,
+  };
+  const decode = item => decodeMapSnapshot(JSON.stringify({ ...validSnapshot, signs: [item] }));
+  assert.deepEqual(decode(sign).signs, [sign]);
+  assert.equal(decode({ ...sign, branches: [...sign.branches, '↑'], branch_labels: [...sign.branch_labels, 'Extra'] }), null);
+});

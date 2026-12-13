@@ -37,3 +37,21 @@
 
 
 .display-setup [role="status"] { line-height: 1.5; }
+
+/* Several named destinations can share a turn without overlapping. */
+.display-arrow[data-layout="list"] {
+  grid-template: none;
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  font-size: min(16vw, 14svh);
+}
+.display-arrow[data-layout="list"] .plate-arrow {
+  grid-area: auto;
+  grid-template-columns: 1.25em minmax(0, 1fr);
+  place-content: normal;
+  align-items: center;
+  justify-items: start;
+  gap: .22em;
+  padding-inline: .35em;
+}
+.display-arrow[data-layout="list"] .plate-label { text-align: left; }
