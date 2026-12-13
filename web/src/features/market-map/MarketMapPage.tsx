@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { PrototypeTools } from '../prototype-tools/PrototypeTools';
 import type { MapStreamState } from '../../live-map/mapStream';
 import type { SimulatorCommand } from '../../live-map/protocol';
 import { areas, cameraForMap } from './areas';
 import { cameraLabel, cameraTotal, crowdShareLegend, peoplePerMapDot } from './cameraOccupancy';
 import { VenueMap } from './VenueMap';
+import { MonitorPreview } from '../monitor-preview/MonitorPreview';
+import type { PreviewSelection } from '../monitor-preview/MonitorPreview';
 import './market-map.css';
 
 interface Props {
@@ -27,6 +29,13 @@ function cameraStatus(stream: MapStreamState) {
 export function MarketMapPage({ stream, sendCommand }: Props) {
   const [showCoverage, setShowCoverage] = useState(true);
   const [selectedCamera, setSelectedCamera] = useState<number | null>(null);
+  const [preview, setPreview] = useState<PreviewSelection | null>(null);
+  const previewTrigger = useRef<HTMLButtonElement | null>(null);
+  const closePreview = useCallback(() => {
+    setPreview(null);
+    previewTrigger.current?.focus({ preventScroll: true });
+    previewTrigger.current = null;
+  }, []);
   const live = stream.status === 'connected' ? stream.snapshot : null;
   const cameras = stream.snapshot?.cameras.map(cameraForMap) ?? [];
   const counts = live?.counts ?? null;
@@ -64,6 +73,11 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
           showCoverage={showCoverage}
           selectedCamera={selectedCamera}
           onCameraSelect={index => setSelectedCamera(current => current === index ? null : index)}
+          previewId={preview?.id ?? null}
+          onPreview={(sign, trigger) => {
+            previewTrigger.current = trigger;
+            setPreview({ id: sign.id, display_id: sign.display_id, name: sign.name });
+          }}
         />
         <div className="sim-controls">
           <div className="sim-actions">
@@ -120,6 +134,8 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
         </div>
       </main>
       <PrototypeTools />
+      {preview && <MonitorPreview selection={preview}
+        sign={live?.signs.find(sign => sign.id === preview.id)} onClose={closePreview} />}
     </>
   );
 }

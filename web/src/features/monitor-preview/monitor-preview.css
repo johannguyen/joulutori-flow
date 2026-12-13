@@ -1,0 +1,72 @@
+.monitor-preview {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: 44px minmax(0, 1fr) 40px;
+  overflow: hidden;
+  border: 1px solid #53675c;
+  border-radius: 12px;
+  background: #1e3028;
+  color: #f5eedb;
+  box-shadow: 0 10px 38px #09110dc9;
+}
+.monitor-preview-bar, .monitor-preview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+.monitor-preview-bar h2 { margin: 0; min-width: 0; flex: 1; }
+.monitor-preview button {
+  cursor: pointer;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+.monitor-preview button:focus-visible, .monitor-preview a:focus-visible {
+  outline: 2px solid #ffe3a5;
+  outline-offset: -2px;
+}
+.monitor-preview button:hover, .monitor-preview a:hover { background: #53675c55; }
+.monitor-preview .monitor-preview-move {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  cursor: grab;
+  text-align: left;
+  font: 600 .85rem/1.1 system-ui, sans-serif;
+  touch-action: none;
+  user-select: none;
+}
+.monitor-preview-move:active { cursor: grabbing; }
+.monitor-preview-move strong { color: #ffe3a5; }
+.monitor-preview-move span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.monitor-preview-close { flex: 0 0 44px; height: 44px; font-size: 1.45rem; }
+.monitor-preview-screen {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  background: #101914;
+  color: #c9fd9d;
+}
+.monitor-preview-screen .direction-signal {
+  font: 800 min(72cqw, 78cqh)/1 system-ui, sans-serif;
+}
+.monitor-preview-screen .direction-signal[data-state="neutral"] { color: #fff3d4; }
+.monitor-preview-footer a { padding: .5rem .75rem; color: #ffe3a5; font-size: .82rem; }
+.monitor-preview .monitor-preview-resize {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  cursor: nwse-resize;
+  touch-action: none;
+}

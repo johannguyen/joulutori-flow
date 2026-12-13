@@ -47,7 +47,7 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
 
 1. Open the [full map](http://127.0.0.1:7878/) and [junction picker](http://127.0.0.1:7878/junction) side by side. Click **Run simulator** on the map.
 2. Follow the Kauppakatu entrance past stall 4 to **J01**. Its square is neutral (a dot) when there is no route recommendation.
-3. Click any square on the map to open that monitor directly, or select an approach in the [junction picker](http://127.0.0.1:7878/junction). The monitor shows only the current recommended arrow, or a dot when no route is recommended.
+3. Click any square on the map to preview its live field monitor without leaving the map. Drag the title to move it, or drag the lower-right corner to resize it. **Open full monitor** opens the dedicated arrow-or-dot screen; the [junction picker](http://127.0.0.1:7878/junction) is still available for standalone displays.
 4. Use the map legend to read camera coverage and counts.
 
    | Map mark | Meaning |
@@ -56,7 +56,7 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
    | Tinted area with a solid outline | The combined footprint assigned to that camera, clipped to the modeled visitor boundary. |
    | Dark green perimeter and green gate marks | The visitor boundary, with solid marks for all four simulation gates. |
    | Dashed border and badge such as `A1 24` | One counting area and the current number of people in it. A dash means the reading is unavailable. |
-   | Square display marker such as `J09` | The arrow follows the traced route in the map’s frame; a dot means neutral. Hover or use keyboard focus to see the aisle trace on the map (including the incoming bend at J01 and J09), or click to open the visitor-facing monitor. If two routes tie, the trace follows their common aisle up to the split without choosing a destination. The separate diamond marks the turn. |
+   | Square display marker such as `J09` | The arrow follows the traced route in the map’s frame; a dot means neutral. Hover or use keyboard focus to see the aisle trace on the map (including the incoming bend at J01 and J09), or click to preview the visitor-facing monitor. If two routes tie, the trace follows their common aisle up to the split without choosing a destination. The separate diamond marks the turn. |
 
 5. Toggle **Camera coverage** to hide the camera tints and their borders while keeping the visitor boundary, gates, camera pins and area counts visible. **Stop simulator** clears the area readings, resets the market total to zero, and returns all signs to neutral.
 
