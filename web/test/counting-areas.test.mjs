@@ -117,3 +117,17 @@ test('central coverage does not overlap adjacent areas and its simulated dots st
     }
   }
 });
+
+test('A6 meets A5 across the aisle north of stalls 14 and 15, with no gap or overlap', () => {
+  const a5 = areas[4].coverage;
+  const a6 = areas[5].coverage;
+  const edge = [[348, 372], [324, 380]];
+  const edges = polygon => polygon.map((point, i) => [point, polygon[(i + 1) % polygon.length]]);
+  assert.ok(edges(a5).some(pair => JSON.stringify(pair) === JSON.stringify(edge)));
+  assert.ok(edges(a6).some(pair => JSON.stringify(pair) === JSON.stringify([...edge].reverse())));
+  for (const y of [373, 375, 377, 379]) {
+    const x = 348 - 3 * (y - 372);
+    assert.deepEqual(owners([x - 0.1, y]), [4]);
+    assert.deepEqual(owners([x + 0.1, y]), [5]);
+  }
+});
