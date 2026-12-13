@@ -54,13 +54,14 @@ interface Props {
   openingQueue: OpeningQueue | null;
   peoplePerDot: number;
   connected: boolean;
+  total: number | null;
   showCoverage: boolean;
   selectedCamera: number | null;
   onCameraSelect: (index: number) => void;
 }
 
 export function VenueMap({
-  signs, cameras, counts, openingQueue, peoplePerDot, connected, showCoverage, selectedCamera, onCameraSelect,
+  signs, cameras, counts, openingQueue, peoplePerDot, connected, total, showCoverage, selectedCamera, onCameraSelect,
 }: Props) {
   return (
     <figure className="venue" aria-label="Market map with people, cameras, and directions">
@@ -70,7 +71,7 @@ export function VenueMap({
         <span className="cover-copy cover-hours" />
         <span className="cover-copy cover-social" />
       </div>
-      <CoverageLayer cameras={cameras} selectedCamera={selectedCamera} visible={showCoverage} />
+      <CoverageLayer cameras={cameras} counts={counts} total={total} selectedCamera={selectedCamera} visible={showCoverage} />
       <CrowdLayer counts={counts} peoplePerDot={peoplePerDot} openingQueue={openingQueue} />
       <AreaCountsLayer cameras={cameras} counts={counts} openingQueue={openingQueue} />
       <div className="equipment">

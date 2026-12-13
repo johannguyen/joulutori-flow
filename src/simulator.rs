@@ -60,7 +60,8 @@ const fn stop(area: Area, metres_to_next: u16, dwell_secs: u16) -> Stop {
         dwell_secs,
         route_zones: match area {
             Northwest => &[RouteZone::Stall9],
-            Info => &[RouteZone::Stall4],
+            // Café frontage is in the headcount, not in any exit lane.
+            Info => &[],
             NorthMarket => &[RouteZone::NorthWest],
             Northeast => &[RouteZone::NorthEast],
             Fountain => &[RouteZone::FountainSide, RouteZone::Stall24],
@@ -68,6 +69,14 @@ const fn stop(area: Area, metres_to_next: u16, dwell_secs: u16) -> Stop {
             MarketRing => &[RouteZone::EastAisle, RouteZone::SaunaNorth],
             Stage => &[RouteZone::SaunaSouth],
         },
+    }
+}
+
+// This lane sits before the café junction, in the stalls 1–9 aisle.
+const fn stall_4_stop(metres_to_next: u16, dwell_secs: u16) -> Stop {
+    Stop {
+        route_zones: &[RouteZone::Stall4],
+        ..stop(Northwest, metres_to_next, dwell_secs)
     }
 }
 
@@ -95,7 +104,7 @@ struct Journey {
 
 static OPENING_QUEUE_JOURNEY: Journey = Journey {
     stops: &[
-        stop(Northwest, 24, 0),
+        stall_4_stop(24, 0),
         stop(Info, 28, 120),
         stop(NorthMarket, 24, 8),
         stop(MarketRing, 26, 20),
@@ -121,7 +130,7 @@ const GATES: [GateSchedule; 4] = [
         journeys: [
             Journey {
                 stops: &[
-                    stop(Northwest, 24, 0),
+                    stall_4_stop(24, 0),
                     stop(Info, 28, 24),
                     stop(NorthMarket, 24, 8),
                     stop(MarketRing, 26, 20),
@@ -188,7 +197,7 @@ const GATES: [GateSchedule; 4] = [
                 stops: &[
                     stop(NorthMarket, 28, 8),
                     stop(Info, 24, 12),
-                    stop(Northwest, 17, 5),
+                    stall_4_stop(17, 5),
                 ],
                 exit: Gate::Kauppakatu,
             },
@@ -322,6 +331,9 @@ impl Simulation {
         let mut by_zone = BTreeMap::<RouteZone, u32>::new();
         for visitor in &self.visitors {
             let stop = &visitor.journey.stops[visitor.stop];
+            if stop.route_zones.is_empty() {
+                continue;
+            }
             let duration = stop.time_to_next().max(1);
             let remaining = visitor.next_move_at.saturating_sub(self.elapsed_secs);
             let elapsed = duration.saturating_sub(remaining).min(duration - 1);
@@ -400,9 +412,22 @@ mod tests {
     }
 
     #[test]
+    fn stall_4_walkers_are_measured_separately_from_cafe_frontage() {
+        let mut sim = Simulation::opening_demo();
+        assert_eq!(sim.counts()[Info as usize], 12);
+        assert!(sim
+            .route_counts()
+            .values()
+            .all(|route| route.iter().all(|count| *count == 0)));
+        sim.advance_to(2);
+        assert_eq!(sim.counts()[Info as usize], 12);
+        assert_eq!(sim.route_counts()["fountain-stall-15"][0], 1);
+    }
+
+    #[test]
     fn demo_measures_the_two_right_routes_separately() {
         let mut sim = Simulation::opening_demo();
-        assert_eq!(sim.route_counts()["fountain-stall-15"], [12, 0, 0]);
+        assert_eq!(sim.route_counts()["fountain-stall-15"], [0, 0, 0]);
         let mut saw_stall_14 = false;
         let mut saw_stall_34 = false;
         for second in 1..=240 {

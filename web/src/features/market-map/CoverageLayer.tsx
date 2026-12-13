@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import type { Camera, OpeningQueue } from '../../live-map/protocol';
 import { areas } from './areas';
 import { MAP_HEIGHT, MAP_WIDTH, mapPoint } from './mapCoordinates';
+import { crowdShareBand } from './cameraOccupancy';
 import type { AreaCounts } from './cameraOccupancy';
 import { visitorClipPath, visitorGates, visitorOutline } from './visitorBoundary';
 
@@ -117,7 +118,13 @@ const CoverageBorders = memo(function CoverageBorders({
     return camera.areas.length === assigned.length && camera.areas.every((area, i) => area === assigned[i]);
   }));
 
-export function CoverageLayer({ cameras, selectedCamera, visible }: CoverageProps & { visible: boolean }) {
+interface CoverageFillProps extends CoverageProps {
+  visible: boolean;
+  counts: AreaCounts | null;
+  total: number | null;
+}
+
+export function CoverageLayer({ cameras, selectedCamera, visible, counts, total }: CoverageFillProps) {
   return (
     <div className="coverage" aria-hidden="true">
       <div id="coverage" className="coverage-fill" hidden={!visible} style={{ clipPath: visitorClipPath }}>
@@ -132,7 +139,8 @@ export function CoverageLayer({ cameras, selectedCamera, visible }: CoverageProp
           return (
             <span key={name}
               className={index === selectedCamera ? 'coverage-area selected' : 'coverage-area'}
-              data-camera={index} style={{ clipPath: `polygon(${polygon})` }} />
+              data-camera={index} data-area={area} data-crowd-share={crowdShareBand(counts?.[area], total)}
+              style={{ clipPath: `polygon(${polygon})` }} />
           );
         }))}
       </div>

@@ -20,6 +20,12 @@ const stall1To9Aisle: Point[] = [
   [320, 348], [325, 328], [331, 308], [334, 293], [337, 288], [315, 285],
   [285, 269], [255, 246], [222, 225], [193, 211], [162, 203],
 ];
+// C1 counts the café frontage independently from the exit lanes.
+const cafeFrontage: Point[] = [
+  [375, 289], [385, 292], [381, 313], [398, 320], [432, 327], [468, 336],
+  [496, 342], [510, 345], [510, 358], [485, 356], [451, 349], [416, 344],
+  [385, 341], [367, 330], [368, 315], [370, 298],
+];
 const fountainNorthEdge: Point[] = [
   [62, 374], [150, 374], [159, 373], [174, 351], [187, 337], [210, 334],
   [230, 329], [260, 340], [284, 352], [307, 362], [330, 361], [345, 354],
@@ -69,11 +75,11 @@ export const areas: CountingArea[] = [
       [[349, 298], [345, 316]], [[342, 326], [331, 344]]],
   },
   {
-    name: 'Café junction transit',
-    labelPosition: [393, 340],
-    coverage: null,
-    aisles: [],
-    queueAisle: [[373, 300], [372, 332]],
+    name: 'Café frontage (count only)',
+    labelPosition: [410, 335],
+    coverage: cafeFrontage,
+    aisles: [[[376, 302], [375, 325]], [[389, 332], [420, 337]], [[442, 341], [484, 349]]],
+    queueAisle: [[376, 299], [374, 329]],
   },
   {
     name: 'North gate and north stalls aisle',
@@ -117,8 +123,7 @@ export const areas: CountingArea[] = [
 ];
 
 
-// The existing MQTT slot still carries transit/queue occupancy for the total
-// and recommendation engine, but is not a public map counting area.
+// Keep map camera areas separate from the underlying MQTT slots.
 export function cameraForMap(camera: Camera): Camera {
   return { ...camera, areas: camera.areas.filter(id => areas[id]?.coverage != null) };
 }
