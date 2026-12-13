@@ -50,11 +50,6 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
           <div>
             <p className="market-label">Tampere Christmas Market</p>
             <h1>Joulutori Flow</h1>
-            {queue && (
-              <p className="opening-queue" id="opening-queue">
-                <strong>Café queue</strong> · {queue.waiting} waiting near the café
-              </p>
-            )}
           </div>
           <div className="occupancy">
             <span>Total people</span>

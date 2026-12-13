@@ -126,7 +126,6 @@
 .legend-person { width: 6px; height: 6px; background: #d26b63; border: 1px solid #fff3ccbd; border-radius: 50%; }
 #simulation-status { width: 100%; margin: -2px 0 0; font-size: .74rem; color: #afc5b7; }
 .gate-flow { display: flex; gap: .75rem; width: 100%; margin: -4px 0 0; font-size: .75rem; color: #d7e4d7; }
-.opening-queue { margin: 6px 0 0; color: #ffe3a5; font-size: .78rem; }
 @media (max-width: 600px) {
   .dashboard { min-height: 0; }
   .venue, .sim-controls { width: 100%; }
