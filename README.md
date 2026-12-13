@@ -47,7 +47,7 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
    | --- | --- |
    | Camera pin and label such as `C1 · 3 areas` | Proposed camera position and number of assigned counting areas. Select the label to see those areas and their readings. |
    | Tinted area with a solid outline | The combined footprint assigned to that camera, clipped to the modeled visitor boundary. |
-   | Dark green perimeter and green gate marks | The visitor boundary, with three solid marks for the simulation gates and a dashed mark for the north opening. |
+   | Dark green perimeter and green gate marks | The visitor boundary, with solid marks for all four simulation gates. |
    | Dashed border and badge such as `A1 24` | One counting area and the current number of people in it. A dash means the reading is unavailable. |
    | Square display marker such as `J09` | The arrow follows the traced route in the map’s frame; a dot means neutral. Hover or use keyboard focus to see the aisle trace on the map (including the incoming bend at J01 and J09), or click to open the visitor-facing monitor. If two routes tie, the trace follows their common aisle up to the split without choosing a destination. The separate diamond marks the turn. |
 
@@ -87,7 +87,7 @@ J02 points ahead toward the stall 4 road and lists the two right turns at stalls
 
 Check aisle clearance, mounting permission, and sign sightlines on site before installation. The public map is illustrated and measurements taken from it are not physical distances.
 
-The simulator opens with 12 visitors already waiting near the café. A2 is the café frontage and is counted toward the whole-market headcount. It is not a route reading: people in the junction and queue do not influence any recommendation. A1 highlights only the walking aisle connecting stalls 1–9. A 55-second warm-up walks them from Kauppakatu to the café queue, so all 12 are included in the entry tally. Each waits two minutes from joining the queue. The first finishes waiting 86 seconds into the demo, and the others finish in sequence. After opening, all four gates admit regular visitors: every 4 seconds at Kauppakatu, 6 at Raatihuone, and 5 each at the north and southeast gates. The first minute adds 48 visitors, not counting the opening queue. Visitors walk timed routes at an estimated 1.2 m/s. Camera reports arrive every two seconds. The simulator applies each full set together, keeping the market total equal to **entered − left**.
+The simulator starts empty. Visitors enter only through the Kauppakatu, Raatihuone, southeast, or north gate. Shorter and longer gaps between arrivals model small groups; the nominal gate headways are 4, 6, 5, and 5 seconds respectively. Each visitor first counts in the area inside their gate, with dots drawn near the entrance for the first 10 seconds, then follows a timed itinerary at an estimated 1.2 m/s. A2 only starts filling when visitors reach the café frontage; visitors who stop there build a visible café queue, but never affect route recommendations. Camera reports arrive every two seconds and apply as one frame, keeping the market total equal to **entered − left**. Gate rates, walking distances and dwell times are demo assumptions, not measured market data.
 
 **Test all signs** is a separate simulator mode. It cycles all eight signs
 together through their routes, then a neutral frame, and repeats. It uses

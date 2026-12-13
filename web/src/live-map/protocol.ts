@@ -44,6 +44,7 @@ export interface MapSnapshot {
   total: number | null;
   gate_flow: { entered: number; exited: number } | null;
   opening_queue: OpeningQueue | null;
+  entrance_counts?: number[] | null;
   signs: JunctionSign[];
 }
 
@@ -119,6 +120,8 @@ function isMapSnapshot(value: unknown): value is MapSnapshot {
     && isCount(value.total)
     && isGateFlow(value.gate_flow)
     && isOpeningQueue(value.opening_queue)
+    && (value.entrance_counts == null || (Array.isArray(value.entrance_counts)
+      && value.entrance_counts.length === AREA_COUNT && value.entrance_counts.every(isNonNegativeInteger)))
     && Array.isArray(value.cameras) && value.cameras.length <= AREA_COUNT && value.cameras.every(isCamera)
     && Array.isArray(value.signs) && value.signs.length <= MAX_ENTRIES && value.signs.every(isJunctionSign);
 }

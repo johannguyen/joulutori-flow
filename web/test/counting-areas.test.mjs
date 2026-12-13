@@ -177,3 +177,15 @@ test('A2 shares exact walkable edges with A1, A3, A5, A6 and A7', () => {
     assert.deepEqual(owners(point), [], point.join(', '));
   }
 });
+
+test('entrance dots stay in the four areas immediately inside the active gates', () => {
+  for (const [area, gate] of [[0, [173, 181]], [4, [171, 505.5]], [7, [938, 589.5]], [2, [631.5, 252]]]) {
+    const [[ax, ay], [bx, by]] = areas[area].entranceAisle;
+    assert.ok(Math.hypot(ax - gate[0], ay - gate[1]) < 15);
+    for (let i = 0; i <= 10; i++) {
+      const point = [ax + (bx - ax) * i / 10, ay + (by - ay) * i / 10];
+      assert.ok(contains(outline, point), point.join(', '));
+      assert.deepEqual(owners(point), [area], point.join(', '));
+    }
+  }
+});

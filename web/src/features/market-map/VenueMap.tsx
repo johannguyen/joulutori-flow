@@ -16,18 +16,21 @@ interface CrowdProps {
   counts: AreaCounts | null;
   peoplePerDot: number;
   openingQueue: OpeningQueue | null;
+  entranceCounts: readonly number[] | null;
 }
 
-function CrowdLayer({ counts, peoplePerDot, openingQueue }: CrowdProps) {
+function CrowdLayer({ counts, peoplePerDot, openingQueue, entranceCounts }: CrowdProps) {
   return (
     <div className="crowd-layer" style={{ clipPath: visitorClipPath }} aria-hidden="true">
       {counts?.map((count, area) => {
         if (count === null || count === 0) return null;
-        const { aisles, queueAisle } = areas[area];
+        const { aisles, queueAisle, entranceAisle } = areas[area];
         const waiting = queueAisle && openingQueue?.area === area ? openingQueue.waiting : 0;
         const dots = Math.ceil((aisles.length ? count : Math.min(count, waiting)) / peoplePerDot);
         const queuedDots = queueAisle && openingQueue?.area === area
           ? Math.min(dots, Math.ceil(waiting / peoplePerDot)) : 0;
+        const arriving = entranceAisle ? Math.min(count, entranceCounts?.[area] ?? 0) : 0;
+        const arrivalDots = Math.min(dots - queuedDots, Math.round(dots * arriving / count));
         return Array.from({ length: dots }, (_, dot) => {
           if (queueAisle && dot < queuedDots) {
             const [[x1, y1], [x2, y2]] = queueAisle;
@@ -35,9 +38,17 @@ function CrowdLayer({ counts, peoplePerDot, openingQueue }: CrowdProps) {
             return <span key={dot} className="person waiting-person"
               style={mapPoint(x1 + (x2 - x1) * distance, y1 + (y2 - y1) * distance)} />;
           }
-          const [[x1, y1], [x2, y2]] = aisles[dot % aisles.length];
-          const distance = ((Math.floor(dot / aisles.length) * 7) % 17 + 1) / 18;
-          const offset = (dot % 3 - 1) * 3;
+          const walkingDot = dot - queuedDots;
+          if (entranceAisle && walkingDot < arrivalDots) {
+            const [[x1, y1], [x2, y2]] = entranceAisle;
+            const distance = (walkingDot + 1) / (arrivalDots + 1);
+            return <span key={dot} className="person" data-entrance-area={area}
+              style={mapPoint(x1 + (x2 - x1) * distance, y1 + (y2 - y1) * distance)} />;
+          }
+          const aisleDot = walkingDot - arrivalDots;
+          const [[x1, y1], [x2, y2]] = aisles[aisleDot % aisles.length];
+          const distance = ((Math.floor(aisleDot / aisles.length) * 7) % 17 + 1) / 18;
+          const offset = (aisleDot % 3 - 1) * 3;
           const x = x1 + (x2 - x1) * distance + offset;
           const y = y1 + (y2 - y1) * distance - offset;
           return <span key={dot} className="person" style={mapPoint(x, y)} />;
@@ -52,6 +63,7 @@ interface Props {
   cameras: Camera[];
   counts: AreaCounts | null;
   openingQueue: OpeningQueue | null;
+  entranceCounts: readonly number[] | null;
   peoplePerDot: number;
   connected: boolean;
   total: number | null;
@@ -61,7 +73,7 @@ interface Props {
 }
 
 export function VenueMap({
-  signs, cameras, counts, openingQueue, peoplePerDot, connected, total, showCoverage, selectedCamera, onCameraSelect,
+  signs, cameras, counts, openingQueue, entranceCounts, peoplePerDot, connected, total, showCoverage, selectedCamera, onCameraSelect,
 }: Props) {
   return (
     <figure className="venue" aria-label="Market map with people, cameras, and directions">
@@ -72,7 +84,7 @@ export function VenueMap({
         <span className="cover-copy cover-social" />
       </div>
       <CoverageLayer cameras={cameras} counts={counts} total={total} selectedCamera={selectedCamera} visible={showCoverage} />
-      <CrowdLayer counts={counts} peoplePerDot={peoplePerDot} openingQueue={openingQueue} />
+      <CrowdLayer counts={counts} peoplePerDot={peoplePerDot} openingQueue={openingQueue} entranceCounts={entranceCounts} />
       <AreaCountsLayer cameras={cameras} counts={counts} openingQueue={openingQueue} />
       <div className="equipment">
         {groupSigns(signs).map(([first]) => (

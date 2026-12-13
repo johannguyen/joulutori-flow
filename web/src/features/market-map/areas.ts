@@ -9,6 +9,7 @@ interface CountingArea {
   labelPosition: Point;
   aisles: [Point, Point][];
   queueAisle?: [Point, Point];
+  entranceAisle?: [Point, Point];
 }
 
 // Shared edges keep the café junction flush with its neighboring zones.
@@ -82,6 +83,7 @@ export const areas: CountingArea[] = [
     name: 'Stalls 1–9 walking aisle',
     labelPosition: [238, 222],
     coverage: stall1To9Aisle,
+    entranceAisle: [[178, 183], [199, 193]],
     aisles: [[[185, 194], [214, 203]], [[244, 224], [274, 237]], [[288, 246], [318, 261]],
       [[349, 298], [345, 316]], [[342, 326], [331, 344]]],
   },
@@ -96,6 +98,7 @@ export const areas: CountingArea[] = [
     name: 'North gate and north stalls aisle',
     labelPosition: [595, 300],
     coverage: northGateAisle,
+    entranceAisle: [[631, 256], [629, 279]],
     aisles: [[[528, 329], [543, 315]], [[563, 305], [605, 292]], [[623, 275], [628, 302]],
       [[646, 308], [668, 338]]],
   },
@@ -109,6 +112,7 @@ export const areas: CountingArea[] = [
     name: 'Fountain and Raatihuone',
     labelPosition: [161, 443],
     coverage: [...fountainNorthEdge, ...fountainToCentral, [62, 619]],
+    entranceAisle: [[178, 497], [193, 479]],
     aisles: [[[170, 413], [170, 456]], [[182, 446], [240, 448]], [[218, 469], [250, 466]]],
   },
   {
@@ -127,6 +131,7 @@ export const areas: CountingArea[] = [
   },
   {
     name: 'Stage and theatre entrance',
+    entranceAisle: [[936, 586], [915, 581]],
     labelPosition: [858, 597],
     coverage: [[685, 430], [971, 430], [971, 619], [685, 619]],
     aisles: [[[714, 458], [849, 458]], [[794, 506], [848, 483]], [[859, 567], [940, 565]]],
