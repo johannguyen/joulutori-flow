@@ -79,12 +79,11 @@
   display: grid; place-items: center; width: clamp(15px, 2.2cqw, 26px); aspect-ratio: 1;
   box-sizing: border-box; border: 1px solid #15241d; border-radius: 2px;
   background: #fff3d4; color: #15241d; padding: 0; margin: 0; cursor: pointer;
-  pointer-events: auto; box-shadow: 0 0 0 1px #fff3d4; z-index: 1;
+  pointer-events: auto; box-shadow: 0 0 0 1px #fff3d4; z-index: 1; text-decoration: none;
   font: 800 clamp(12px, 1.8cqw, 21px)/1 system-ui, sans-serif;
 }
 .junction-marker:focus-visible { outline: 2px solid #fff4bc; }
 .junction-marker[data-directed="true"] { background: #c9fd9d; }
-.junction-marker-dot { width: .32em; aspect-ratio: 1; border-radius: 50%; background: currentColor; }
 .person {
   width: clamp(2px, .42cqw, 5px); aspect-ratio: 1; border-radius: 50%;
   background: #9c2926; box-shadow: 0 0 0 1px #fff3ccbd;
@@ -144,26 +143,6 @@
 .camera-detail ul { margin: 4px 0 0; padding-left: 1.15rem; }
 
 
-.junction-marker[aria-pressed="true"] { outline: 1px solid #fff4bc; border-radius: 3px; z-index: 1; }
-.map-sign-preview {
-  position: absolute; z-index: 3; top: 3%; right: 3%; width: min(45%, 276px);
-  padding: clamp(5px, 1cqw, 10px); box-sizing: border-box;
-  background: #101914; border: 1px solid #52645a; color: #fff3d4; border-radius: 9px;
-}
-.map-sign-heading { display: flex; justify-content: space-between; align-items: center; gap: .25rem; }
-.map-sign-heading strong, .map-sign-preview > a { font-size: clamp(.62rem, 1.55cqw, .88rem); }
-.map-sign-heading button {
-  margin: 0; padding: 0 .28rem; background: transparent; border: 0; color: inherit;
-  font: inherit; font-size: 1.1rem; cursor: pointer;
-}
-.map-sign-preview .map-sign-board {
-  width: 100%; height: auto; min-height: 0; aspect-ratio: 2.5;
-  margin-block: .2rem; padding: .18rem 0; box-sizing: border-box;
-  border-radius: 6px; font-size: clamp(1.05rem, 3.2cqw, 2.1rem);
-}
-.map-sign-preview .map-sign-board .plate-arrow { gap: .1em; padding-inline: .05em; }
-.map-sign-preview .map-sign-board .plate-label { font-size: clamp(.55rem, 1.1cqw, .73rem); }
-
 .gate-approach-layer {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
 }
@@ -174,10 +153,3 @@
 .gate-approach-control { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; font-size: .79rem; }
 .gate-approach-control select { background: #22372c; color: #f5f4e8; border: 1px solid #596e60; border-radius: 6px; padding: .3rem; }
 .gate-approach-summary { width: 100%; margin: 0; font-size: .84rem; line-height: 1.4; color: #d7e4d7; }
-
-.map-sign-preview .map-sign-board[data-layout="list"] {
-  aspect-ratio: auto;
-}
-.map-sign-preview .map-sign-board[data-layout="list"] .plate-arrow {
-  padding: .18em .3em;
-}

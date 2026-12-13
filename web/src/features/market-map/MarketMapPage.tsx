@@ -93,7 +93,7 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
             <li><span className="legend-line legend-line-gate" aria-hidden="true" />Simulation gate</li>
             <li><span className="legend-line" aria-hidden="true" />Camera boundary</li>
             <li><span className="legend-line legend-line-dashed" aria-hidden="true" />Counting area</li>
-            <li><span className="legend-symbol legend-sign" aria-hidden="true">→</span>Display: arrow or neutral dot</li>
+            <li><span className="legend-symbol legend-sign" aria-hidden="true">→</span>Display: arrow or dot; click to open monitor</li>
             <li><span className="legend-person" aria-hidden="true" />About {peoplePerDot} people</li>
           </ul>
           {gateApproach && (

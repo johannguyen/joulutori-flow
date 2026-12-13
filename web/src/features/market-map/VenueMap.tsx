@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { DirectionSign, directionHeadings } from '../../shared/DirectionSign';
 import { arrivalSide, groupSigns } from '../../shared/signApproaches';
 import type { Camera, JunctionSign, OpeningQueue } from '../../live-map/protocol';
@@ -63,8 +62,6 @@ interface Props {
 export function VenueMap({
   signs, cameras, counts, openingQueue, peoplePerDot, connected, showCoverage, gateApproach, selectedCamera, onCameraSelect,
 }: Props) {
-  const [selectedSignId, setSelectedSignId] = useState<string | null>(null);
-  const selectedSign = signs.find(sign => sign.id === selectedSignId);
   return (
     <figure className="venue" aria-label="Market map with people, cameras, and directions">
       <img src={venueMapImage} width="1800" height="1146" alt="Site map of the 2026 Tampere Christmas Market" />
@@ -91,7 +88,7 @@ export function VenueMap({
           const heading = Math.atan2(dy, dx);
           const recommended = connected ? direction : null;
           const state = recommended ? directionHeadings[recommended] : 'neutral';
-          const label = `${code} · ${name} · from ${arrivalSide(sign)} · ${state} · preview sign`;
+          const label = `${code} · ${name} · from ${arrivalSide(sign)} · ${state} · open monitor`;
           return (
             <div key={id}>
               <span className="junction-approach-line" aria-hidden="true" style={{
@@ -99,14 +96,12 @@ export function VenueMap({
                 width: `${100 * Math.hypot(dx, dy) / MAP_WIDTH}%`,
                 transform: `rotate(${heading}rad)`,
               }} />
-              <button type="button" className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}
+              <a className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}
+                href={`/junction?id=${encodeURIComponent(id)}`}
                 data-directed={recommended !== null} data-gate-face={gateApproach?.faceId === id}
-                aria-label={label} title={label} aria-pressed={selectedSign?.id === id}
-                onClick={() => setSelectedSignId(selectedSign?.id === id ? null : id)}>
-                <span aria-hidden="true" className={recommended ? 'junction-marker-arrow' : 'junction-marker-dot'}>
-                  {recommended}
-                </span>
-              </button>
+                aria-label={label} title={label}>
+                <DirectionSign sign={sign} direction={recommended} />
+              </a>
             </div>
           );
         })}
@@ -126,18 +121,6 @@ export function VenueMap({
           );
         })}
       </div>
-      {selectedSign && (
-        <aside className="map-sign-preview" role="region" aria-label="Visitor-facing sign preview">
-          <div className="map-sign-heading">
-            <strong>{junctionCode(selectedSign.display_id)} · from {arrivalSide(selectedSign)}</strong>
-            <button type="button" aria-label="Close sign preview" onClick={() => setSelectedSignId(null)}>×</button>
-          </div>
-          <DirectionSign className="display-arrow map-sign-board" junctionId={selectedSign.id}
-            name={selectedSign.name} branches={selectedSign.branches} labels={selectedSign.branch_labels}
-            direction={connected ? selectedSign.direction : null} />
-          <a href={`/junction?id=${encodeURIComponent(selectedSign.id)}`}>Open full-screen sign</a>
-        </aside>
-      )}
     </figure>
   );
 }

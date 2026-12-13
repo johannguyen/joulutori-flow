@@ -9,49 +9,12 @@
 .display-setup button:disabled { opacity: .5; }
 .display-setup [role="status"] { color: #afc5b7; font-size: .85rem; margin-bottom: 0; }
 .junction-display {
-  display: grid; align-content: center; justify-items: center; min-height: 100svh; background: #101914;
-  padding: 3svh 3vw; box-sizing: border-box;
+  display: grid; place-items: center; min-height: 100svh; background: #101914;
+  color: #c9fd9d; font: 800 min(72vw, 78svh)/1 system-ui, sans-serif;
 }
-.display-location { color: #e7dcc1; margin: 0 0 1rem; text-align: center; }
-.display-arrow {
-  display: grid; grid-template: repeat(3, 1fr) / repeat(3, minmax(0, 1fr));
-  width: min(94vw, 1050px); height: 74svh; align-items: center; justify-items: stretch;
-  border: 1px solid #52645a; border-radius: 16px; background: #17241d;
-  color: #e7dcc1; text-align: center; font: 800 min(24vw, 19svh)/.85 system-ui, sans-serif;
-}
-.display-arrow .plate-arrow {
-  display: grid; place-content: center; justify-items: center; min-width: 0;
-  gap: .35rem; padding: 0 .25rem;
-}
-.display-arrow .plate-arrow[data-direction="↖"] { grid-area: 1 / 1; }
-.display-arrow .plate-arrow[data-direction="↑"]  { grid-area: 1 / 2; }
-.display-arrow .plate-arrow[data-direction="↗"] { grid-area: 1 / 3; }
-.display-arrow .plate-arrow[data-direction="←"]  { grid-area: 2 / 1; }
-.display-arrow .plate-arrow[data-direction="→"]  { grid-area: 2 / 3; }
-.display-arrow .plate-arrow[data-direction="↙"] { grid-area: 3 / 1; }
-.display-arrow .plate-arrow[data-direction="↓"]  { grid-area: 3 / 2; }
-.display-arrow .plate-arrow[data-direction="↘"] { grid-area: 3 / 3; }
-.display-arrow .plate-label { text-align: center; font: 700 clamp(.85rem, 3vw, 2rem)/1.15 system-ui, sans-serif; }
-.display-arrow .plate-arrow[data-recommended="true"] { color: #c9fd9d; }
+.direction-signal { display: grid; place-items: center; line-height: 1; }
+.direction-signal .road-arrow { display: block; }
+.signal-dot { width: .32em; aspect-ratio: 1; border-radius: 50%; background: currentColor; }
+.junction-display .direction-signal[data-state="neutral"] { color: #fff3d4; }
 @media (max-width: 500px) { .display-setup { margin-inline: 14px; } }
-
-
 .display-setup [role="status"] { line-height: 1.5; }
-
-/* Several named destinations can share a turn without overlapping. */
-.display-arrow[data-layout="list"] {
-  grid-template: none;
-  grid-auto-rows: 1fr;
-  align-items: stretch;
-  font-size: min(16vw, 14svh);
-}
-.display-arrow[data-layout="list"] .plate-arrow {
-  grid-area: auto;
-  grid-template-columns: 1.25em minmax(0, 1fr);
-  place-content: normal;
-  align-items: center;
-  justify-items: start;
-  gap: .22em;
-  padding-inline: .35em;
-}
-.display-arrow[data-layout="list"] .plate-label { text-align: left; }

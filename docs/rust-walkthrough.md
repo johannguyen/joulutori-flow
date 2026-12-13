@@ -6,7 +6,7 @@ If you know C#, start with the domain logic in [`src/lib.rs`](../src/lib.rs). It
 
 Start the app and its MQTT broker with [Docker Compose](../README.md#run-with-docker), or follow the [standalone setup](../README.md#run-without-docker) to run Cargo and Mosquitto separately.
 
-Open the [market map](http://127.0.0.1:7878/) and click **Run simulator**. Follow the Kauppakatu entrance to **J01** past stall 4, then click the screen to preview the named routes. The diamond marks the turn ahead. Open the [junction picker](http://127.0.0.1:7878/junction) to show the same visitor-facing board full-screen.
+Open the [market map](http://127.0.0.1:7878/) and click **Run simulator**. Follow the Kauppakatu entrance to **J01** past stall 4, then click the square to open the monitor. It shows only the live arrow or a neutral dot. The diamond marks the turn ahead. The [junction picker](http://127.0.0.1:7878/junction) opens the same monitor.
 
 To explore the independent mask detector and manual preview, open **Junction detector and manual controls**. Choose **T fixture**, **Four-way fixture**, or **Straight fixture**. Approve two comparable routes in the visitor-sign preview. Turn off **Simulated readings are fresh** to see the manual sign return to neutral.
 
