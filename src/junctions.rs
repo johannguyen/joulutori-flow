@@ -135,11 +135,16 @@ const WAYFINDING_SIGNS: &[WayfindingSign] = &[
     WayfindingSign {
         display_id: 14,
         id: "stall-47-fork",
-        name: "Stall 47 fork",
-        arrival: (531, 348),
-        mount: (524, 337),
+        name: "Stall 47 · westbound approach",
+        arrival: (562, 311),
+        mount: (551, 309),
         decision: (533, 322),
-        routes: &[("←", "Turn left"), ("→", "Turn right")],
+        routes: &[
+            ("↖", "Stall 34"),
+            ("↖", "Stall 14"),
+            ("↖", "Stall 9"),
+            ("↖", "Stall 4"),
+        ],
     },
 ];
 
@@ -193,11 +198,18 @@ fn vector(start: Point, end: Point) -> (f64, f64) {
 fn valid_mount(arrival: Point, mount: Point, decision: Point) -> bool {
     let (fx, fy) = vector(arrival, decision);
     let (mx, my) = vector(arrival, mount);
-    let progress = (fx * mx + fy * my) / (fx * fx + fy * fy);
-    let lateral = (fx * my - fy * mx).abs() / fx.hypot(fy);
-    (0.0..1.0).contains(&progress)
+    let distance = fx.hypot(fy);
+    if distance == 0.0 {
+        return false;
+    }
+    let progress = (fx * mx + fy * my) / distance;
+    let lateral = (fx * my - fy * mx).abs() / distance;
+    // The face belongs on the approach side, with a small buffer before the turn.
+    progress >= 0.0
+        && distance - progress >= 6.0
         && (3.0..=14.0).contains(&lateral)
         && allows_approach(arrival, decision)
+        && allows_approach(arrival, mount)
         && allows_approach(mount, decision)
 }
 
@@ -262,8 +274,6 @@ pub enum RouteZone {
     SaunaNorth,
     FountainSide,
     Stall24,
-    Stall47Left,
-    Stall47Right,
 }
 
 use RouteZone::*;
@@ -282,7 +292,11 @@ pub const ROUTE_LAYOUT: &[(&str, &str, &[RouteZone])] = &[
     ("north-market", "central", &[NorthWest, NorthEast]),
     ("sauna-via-2", "east", &[SaunaSouth, SaunaNorth]),
     ("raatihuone-entry", "west", &[FountainSide, Stall24]),
-    ("stall-47-fork", "central", &[Stall47Left, Stall47Right]),
+    (
+        "stall-47-fork",
+        "central",
+        &[Stall34, Stall14, Stall9, Stall4],
+    ),
 ];
 
 pub fn route_layout(id: &str) -> Option<(&'static str, usize)> {
@@ -387,6 +401,24 @@ mod tests {
     }
 
     #[test]
+    fn stall_47_monitor_is_before_the_turn_on_the_westbound_approach() {
+        let start = (562, 311);
+        let turn = (533, 322);
+        assert!(valid_mount(start, (551, 309), turn));
+        assert!(!valid_mount(start, (524, 337), turn));
+        assert!(!valid_mount(start, (536, 317), turn));
+        let readings = RouteCounts::from([("stall-47-fork".into(), vec![12, 12])]);
+        let stale_shape = signs(&readings)
+            .into_iter()
+            .find(|s| s.display_id == 14)
+            .unwrap();
+        assert_eq!(
+            stale_shape.direction, None,
+            "old inward readings must not be used"
+        );
+    }
+
+    #[test]
     fn entrance_faces_publish_named_routes_in_the_visitors_frame() {
         let plates = signs(&RouteCounts::new());
         for (id, arrows, labels) in [
@@ -417,8 +449,8 @@ mod tests {
             ),
             (
                 "stall-47-fork",
-                &["←", "→"][..],
-                &["Turn left", "Turn right"][..],
+                &["↖", "↖", "↖", "↖"][..],
+                &["Stall 34", "Stall 14", "Stall 9", "Stall 4"][..],
             ),
             (
                 "sauna-via-2",

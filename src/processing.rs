@@ -338,6 +338,7 @@ mod tests {
                 let info = &expected[sign.id];
                 let choices = info["choices"].as_array().unwrap();
                 assert_eq!(serde_json::json!(sign.arrival_point), info["arrival"]);
+                assert_eq!(serde_json::json!([sign.x, sign.y]), info["mount"]);
                 assert_eq!(sign.branch_labels.len(), choices.len());
                 for (route, choice) in choices.iter().enumerate() {
                     assert_eq!(sign.branch_labels[route], choice[0].as_str());
