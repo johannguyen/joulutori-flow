@@ -4,7 +4,7 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/tsconfig.json ./
 COPY web/src ./src
-COPY web/assets/visitor-boundary.json ./assets/visitor-boundary.json
+COPY web/assets/*.json ./assets/
 RUN npm run typecheck && npm run build
 
 FROM rust:bookworm AS backend
