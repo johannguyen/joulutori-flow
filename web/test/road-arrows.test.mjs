@@ -10,8 +10,8 @@ test('road-style arrows start with the listed turn and follow the planned bends'
   for (const [id, label, sequence] of [
     ['fountain-stall-15', 'Turn at stall 14', ['→', '↓']],
     ['fountain-stall-15', 'Turn at stall 34', ['→', '↓', '→', '↓']],
-    ['kauppakatu', 'Stall 14', ['↑', '←']],
-    ['kauppakatu', 'Stall 34', ['↑', '←']],
+    ['kauppakatu', 'Stall 14', ['↑', '→']],
+    ['kauppakatu', 'Stall 34', ['↑', '→']],
     ['central', 'Stall 4', ['←', '↑']],
     ['donut-east-via-2', 'Far left: stall 9', ['←', '↑']],
   ]) {
@@ -30,4 +30,15 @@ test('plain and unexpected routes retain their normal first-turn glyphs', () => 
   assert.equal(roadArrow('sauna-via-2', '→', 'Right aisle'), null);
   assert.equal(roadArrow('central', '←', null), null);
   assert.equal(roadArrow('__proto__', '→', 'constructor'), null);
+});
+
+test('J01 distinguishes the first right from the right after one junction', () => {
+  const first = roadArrow('kauppakatu', '↑', 'Stall 14');
+  const later = roadArrow('kauppakatu', '↑', 'Stall 34');
+  assert.equal(first.crossing, undefined);
+  const [a, b] = points(later.crossing);
+  const [start, bend] = points(later.stem);
+  assert.equal(start[0], bend[0]);
+  assert.ok(a[0] < start[0] && b[0] > start[0]);
+  assert.ok(a[1] === b[1] && a[1] > bend[1] && a[1] < start[1]);
 });

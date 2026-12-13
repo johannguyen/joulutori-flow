@@ -2,7 +2,7 @@ import type { Direction } from '../live-map/protocol.ts';
 
 type Point = readonly [x: number, y: number];
 type Path = readonly [Point, Point, ...Point[]];
-type RouteDrawing = { first: Direction; path: Path };
+type RouteDrawing = { first: Direction; path: Path; passJunctionAt?: Point };
 
 // Visitor-relative sketches of the next turns, not scale drawings. These are
 // presentation only: the backend heading remains the first move on each route.
@@ -12,8 +12,8 @@ const drawings: Readonly<Record<string, Readonly<Record<string, RouteDrawing>>>>
     'Turn at stall 34': { first: '→', path: [[5, 5], [19, 5], [19, 15], [36, 15], [36, 26]] },
   },
   kauppakatu: {
-    'Stall 14': { first: '↑', path: [[37, 27], [37, 9], [9, 9]] },
-    'Stall 34': { first: '↑', path: [[37, 27], [37, 9], [9, 9]] },
+    'Stall 14': { first: '↑', path: [[12, 27], [12, 8], [39, 8]] },
+    'Stall 34': { first: '↑', path: [[12, 27], [12, 8], [39, 8]], passJunctionAt: [12, 19] },
   },
   central: {
     'Stall 4': { first: '←', path: [[42, 25], [13, 25], [13, 6]] },
@@ -42,7 +42,9 @@ export function roadArrow(junctionId: string, branch: Direction, label: string |
   const v = dy / length;
   const backX = x - 6 * u;
   const backY = y - 6 * v;
+  const crossing = drawing.passJunctionAt;
   return {
+    crossing: crossing && svgPoints([[crossing[0] - 6, crossing[1]], [crossing[0] + 6, crossing[1]]]),
     stem: svgPoints(path),
     head: svgPoints([[backX - 6 * v, backY + 6 * u], [x, y], [backX + 6 * v, backY - 6 * u]]),
   };

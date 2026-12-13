@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { roadArrow } from '../src/shared/roadArrows.ts';
 import { compactWalkingPath, mapRouteArrow, recommendedWalkingPath, walkingPaths } from '../src/features/market-map/walkingPaths.ts';
 
 const outline = JSON.parse(readFileSync(new URL('../assets/visitor-boundary.json', import.meta.url))).outline;
@@ -76,3 +77,69 @@ test('near ties show only the shared mapped segment, and unverified or neutral r
   assert.equal(recommendedWalkingPath({ ...j01, recommended_branch: 0 }, '↑'), null);
   assert.equal(recommendedWalkingPath({ ...j01, branch_labels: ['unknown', 'Stall 14', 'Stall 34'] }, '→'), null);
 });
+
+const journey = JSON.parse(readFileSync(new URL('./fixtures/gate-journeys.json', import.meta.url)));
+const boundary = JSON.parse(readFileSync(new URL('../assets/visitor-boundary.json', import.meta.url)));
+const glyphForVector = new Map([
+  ['0,-1','↑'], ['0,1','↓'], ['-1,0','←'], ['1,0','→'],
+]);
+const parsePoints = s => s.split(' ').map(point => point.split(',').map(Number));
+
+function strokeDirections(stem) {
+  const points = parsePoints(stem);
+  return points.slice(1).map(([x, y], i) => {
+    return glyphForVector.get(String([Math.sign(x - points[i][0]), Math.sign(y - points[i][1])]));
+  }).join('');
+}
+
+function alongGate(point, [a, b]) {
+  const cross = (b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0]);
+  return cross === 0 && point.every((x, i) => x >= Math.min(a[i], b[i]) && x <= Math.max(a[i], b[i]));
+}
+
+for (const [gateId, stops] of Object.entries(journey.gates)) {
+  test(`Linked walks and every sign choice from the ${gateId} gate`, () => {
+    const gate = boundary.gates.find(gate => gate.id === gateId);
+    assert.ok(alongGate(stops[0].walk[0], gate.segment), 'start at the actual gate');
+    for (const [index, { sign: id, walk, take }] of stops.entries()) {
+      const expected = journey.signs[id];
+      assert.deepEqual(walk.at(-1), expected.arrival, 'approach the face from the correct side');
+      const [decision] = Object.values(walkingPaths[id])[0];
+      if (take) assert.deepEqual(walkingPaths[id][take].at(-1), stops[index + 1].walk[0], 'follow an actual connection');
+      const approach = [...walk, decision];
+      for (let i = 1; i < approach.length; i++) {
+        const [ax, ay] = approach[i - 1], [bx, by] = approach[i];
+        const steps = Math.ceil(Math.hypot(ax - bx, ay - by));
+        for (let j = 1; j <= steps; j++) {
+          const point = [ax + (bx - ax) * j / steps, ay + (by - ay) * j / steps];
+          assert.ok(inside(point, outline), `${id} walk exits boundary at ${point}`);
+          assert.ok(obstacles.every(obstacle => !inside(point, obstacle)), `${id} walk crosses stall at ${point}`);
+        }
+      }
+      const sign = { id, branches: expected.choices.map(([, cue]) => cue[0]), branch_labels: expected.choices.map(([label]) => label) };
+      assert.deepEqual(Object.keys(walkingPaths[id]), sign.branch_labels);
+      for (const [branch, [label, cue, pass = 0]] of expected.choices.entries()) {
+        const path = recommendedWalkingPath({ ...sign, recommended_branch: branch }, cue[0]);
+        assert.equal(path, walkingPaths[id][label], 'display the mapped path for the winning branch');
+        const monitor = roadArrow(id, cue[0], label);
+        assert.equal(monitor ? strokeDirections(monitor.stem) : cue[0], cue, `${id}: ${label} monitor`);
+        assert.equal(Number(Boolean(monitor?.crossing)), pass, `${id}: ${label} passed intersections`);
+
+        // Compare the physical screen's first move to the aisle relative to
+        // the visitor. J01's small horizontal offset on the drawn map is not
+        // a turn instruction: both southbound routes take its next segment.
+        const firstMove = id === 'kauppakatu' && cue[0] === '↑' ? 1 : 0;
+        const [a, b] = path.slice(firstMove, firstMove + 2);
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const fx = decision[0] - expected.arrival[0], fy = decision[1] - expected.arrival[1];
+        const cross = fx * dy - fy * dx;
+        const dot = fx * dx + fy * dy;
+        const angle = Math.atan2(cross, dot);
+        if (cue[0] === '→') assert.ok(angle > 0, `${id}: ${label} must be on the visitor's right`);
+        if (cue[0] === '←') assert.ok(angle < 0, `${id}: ${label} must be on the visitor's left`);
+        if (cue[0] === '↑') assert.ok(Math.abs(angle) < Math.PI / 3, `${id}: ${label} must go forward`);
+        if (cue[0] === '↖') assert.ok(angle < 0 && dot > 0, `${id}: ${label} must go forward-left`);
+      }
+    }
+  });
+}
