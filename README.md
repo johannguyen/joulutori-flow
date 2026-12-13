@@ -39,8 +39,8 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
 ## Use the demo
 
 1. Open the [full map](http://127.0.0.1:7878/) and [junction picker](http://127.0.0.1:7878/junction) side by side. Click **Run simulator** on the map.
-2. Follow the Kauppakatu entrance past stall 4 to **J01**. Click its single incoming display marker to see **right toward stall 9** and **straight toward stalls 14 and 34**.
-3. Click any of the eight display markers on the main map. Use **Open full-screen sign** for the same board in kiosk mode, or select an approach in the [junction picker](http://127.0.0.1:7878/junction).
+2. Follow the Kauppakatu entrance past stall 4 to **J01**. Its square is neutral (a dot) when there is no route recommendation.
+3. Click any square on the map to open that monitor directly, or select an approach in the [junction picker](http://127.0.0.1:7878/junction). The monitor shows only the current recommended arrow, or a dot when no route is recommended.
 4. Use the map legend to read camera coverage and counts.
 
    | Map mark | Meaning |
@@ -49,7 +49,7 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
    | Tinted area with a solid outline | The combined footprint assigned to that camera, clipped to the modeled visitor boundary. |
    | Dark green perimeter and green gate marks | The visitor boundary, with three solid marks for the simulation gates and a dashed mark for the north opening. |
    | Dashed border and badge such as `A1 24` | One counting area and the current number of people in it. A dash means the reading is unavailable. |
-   | Narrow display marker and ID such as `J09` | Click to preview that approach’s visitor-facing board on the map. The chevron shows the approach and the diamond is the turn. A green marker means the board recommends one aisle. |
+   | Square display marker such as `J09` | The arrow shows the current recommendation in the visitor’s frame; a dot means neutral. Click to open the corresponding monitor. The separate diamond marks the turn. |
 
 5. Toggle **Camera coverage** to hide the camera tints and their borders while keeping the visitor boundary, gates, camera pins and area counts visible. **Stop simulator** clears the area readings, resets the market total to zero, and returns all signs to neutral.
 
