@@ -65,3 +65,13 @@ test('west-side counting zones do not overlap and counted dots stay in their zon
     }
   }
 });
+
+test('A1 reaches the stall fronts without absorbing the next aisle or junction', () => {
+  for (const point of [[211,188], [223,223], [253,243], [303,233], [332,317]]) {
+    assert.ok(contains(outline, point));
+    assert.deepEqual(owners(point), [0], point.join(', '));
+  }
+  for (const point of [[367,289], [373,303], [390,340]]) {
+    assert.deepEqual(owners(point), [], point.join(', '));
+  }
+});

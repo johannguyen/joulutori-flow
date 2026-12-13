@@ -12,12 +12,12 @@ interface CountingArea {
 }
 
 // A1 is a single walking corridor from the stall 1 end of Kauppakatu
-// to the aisle next to stall 9. The fork itself is not a counting zone.
+// to the aisle next to stall 9. Allow a small band over the stall fronts\n// for people browsing, but leave the fork and the adjacent road unzoned.
 const stall1To9Aisle: Point[] = [
-  [177, 174], [200, 187], [230, 202], [260, 218], [292, 235], [325, 251],
-  [350, 269], [365, 281], [366, 296], [360, 321], [349, 339], [337, 353],
-  [323, 345], [331, 329], [337, 310], [340, 295], [342, 282], [318, 270],
-  [288, 255], [258, 240], [225, 219], [196, 205], [166, 196],
+  [176, 167], [201, 180], [232, 195], [263, 211], [295, 228], [329, 244],
+  [353, 262], [366, 280], [366, 296], [360, 321], [349, 341], [338, 355],
+  [320, 348], [325, 328], [331, 308], [334, 293], [337, 288], [315, 285],
+  [285, 269], [255, 246], [222, 225], [193, 211], [162, 203],
 ];
 const fountainNorthEdge: Point[] = [
   [62, 374], [150, 374], [159, 373], [174, 351], [187, 337], [210, 334],
