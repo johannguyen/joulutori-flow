@@ -49,7 +49,7 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
    | Tinted area with a solid outline | The combined footprint assigned to that camera, clipped to the modeled visitor boundary. |
    | Dark green perimeter and green gate marks | The visitor boundary, with three solid marks for the simulation gates and a dashed mark for the north opening. |
    | Dashed border and badge such as `A1 24` | One counting area and the current number of people in it. A dash means the reading is unavailable. |
-   | Square display marker such as `J09` | The arrow follows the traced route in the map’s frame; a dot means neutral. Hover or use keyboard focus to see the aisle trace on the map, or click to open the visitor-facing monitor. If two routes tie, the trace follows their common aisle up to the split without choosing a destination. The separate diamond marks the turn. |
+   | Square display marker such as `J09` | The arrow follows the traced route in the map’s frame; a dot means neutral. Hover or use keyboard focus to see the aisle trace on the map (including the incoming bend at J01 and J09), or click to open the visitor-facing monitor. If two routes tie, the trace follows their common aisle up to the split without choosing a destination. The separate diamond marks the turn. |
 
 5. Toggle **Camera coverage** to hide the camera tints and their borders while keeping the visitor boundary, gates, camera pins and area counts visible. **Stop simulator** clears the area readings, resets the market total to zero, and returns all signs to neutral.
 
@@ -87,7 +87,7 @@ J02 points ahead toward the stall 4 road and lists the two right turns at stalls
 
 Check aisle clearance, mounting permission, and sign sightlines on site before installation. The public map is illustrated and measurements taken from it are not physical distances.
 
-The simulator opens with 12 visitors already waiting in A2. A 55-second warm-up walks them into A2 through Kauppakatu, so all 12 are included in the entry tally. Each waits two minutes from joining the queue. The first finishes waiting 86 seconds into the demo, and the others finish in sequence. After opening, all four gates admit regular visitors: every 4 seconds at Kauppakatu, 6 at Raatihuone, and 5 each at the north and southeast gates. The first minute adds 48 visitors, not counting the opening queue. Visitors walk timed routes at an estimated 1.2 m/s. Camera reports arrive every two seconds. The simulator applies each full set together, keeping the market total equal to **entered − left**.
+The simulator opens with 12 visitors already waiting near the café. The café junction has no displayed counting area; its internal `info` slot is retained for route telemetry and the whole-market headcount. A1 highlights only the walking aisle connecting stalls 1–9. A 55-second warm-up walks them from Kauppakatu to the café queue, so all 12 are included in the entry tally. Each waits two minutes from joining the queue. The first finishes waiting 86 seconds into the demo, and the others finish in sequence. After opening, all four gates admit regular visitors: every 4 seconds at Kauppakatu, 6 at Raatihuone, and 5 each at the north and southeast gates. The first minute adds 48 visitors, not counting the opening queue. Visitors walk timed routes at an estimated 1.2 m/s. Camera reports arrive every two seconds. The simulator applies each full set together, keeping the market total equal to **entered − left**.
 
 **Test all signs** is a separate simulator mode. It cycles all eight signs
 together through their routes, then a neutral frame, and repeats. It uses
@@ -101,7 +101,7 @@ The plan uses an exact minimum-set search over the proposed footprints in `src/c
 
 | Map camera | MQTT camera ID | Assigned areas |
 | --- | --- | --- |
-| C1 | `west` | A1 `northwest`, A2 `info`, A5 `fountain` |
+| C1 | `west` | A1 `northwest`, A5 `fountain`, plus `info` (internal café transit, not drawn) |
 | C2 | `central` | A3 `north-market`, A6 `south-aisle`, A7 `market-ring` |
 | C3 | `east` | A4 `northeast`, A8 `stage` |
 

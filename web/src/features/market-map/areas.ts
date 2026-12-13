@@ -1,24 +1,28 @@
+import type { Camera } from '../../live-map/protocol.ts';
+
 // Distinct counting areas and sample walkways on the 1050 × 668 map.
 export type Point = [number, number];
 
 interface CountingArea {
   name: string;
-  coverage: Point[];
+  coverage: Point[] | null;
   labelPosition: Point;
   aisles: [Point, Point][];
   queueAisle?: [Point, Point];
 }
 
-// Trace the split at J01. A1 owns the shared entrance and the full aisle
-// toward stall 9. A2 starts on the café side of the fork, not on the stall 9 aisle.
-const stall9ToCafe: Point[] = [
-  [379, 213], [374, 252], [370, 272], [367, 289], [359, 311], [353, 333], [345, 354],
+// A1 is a single walking corridor from the stall 1 end of Kauppakatu
+// to the aisle next to stall 9. The fork itself is not a counting zone.
+const stall1To9Aisle: Point[] = [
+  [177, 174], [200, 187], [230, 202], [260, 218], [292, 235], [325, 251],
+  [350, 269], [365, 281], [366, 296], [360, 321], [349, 339], [337, 353],
+  [323, 345], [331, 329], [337, 310], [340, 295], [342, 282], [318, 270],
+  [288, 255], [258, 240], [225, 219], [196, 205], [166, 196],
 ];
-const stall9ToFountain: Point[] = [
+const fountainNorthEdge: Point[] = [
   [62, 374], [150, 374], [159, 373], [174, 351], [187, 337], [210, 334],
   [230, 329], [260, 340], [284, 352], [307, 362], [330, 361], [345, 354],
 ];
-const cafeToFountain: Point[] = [[345, 354], [348, 372]];
 
 // C1 and C2 share this edge around the fountain and the inner stall row.
 const fountainToCentral: Point[] = [
@@ -29,17 +33,17 @@ const reversed = (points: Point[]) => [...points].reverse();
 
 export const areas: CountingArea[] = [
   {
-    name: 'Kauppakatu and stall 9 aisle',
+    name: 'Stalls 1–9 walking aisle',
     labelPosition: [238, 222],
-    coverage: [[62, 145], [290, 145], ...stall9ToCafe, ...reversed(stall9ToFountain).slice(1)],
+    coverage: stall1To9Aisle,
     aisles: [[[185, 194], [214, 203]], [[244, 224], [274, 237]], [[288, 246], [318, 261]],
       [[349, 298], [345, 316]], [[342, 326], [331, 344]]],
   },
   {
-    name: 'Café-side aisle after J01',
+    name: 'Café junction transit',
     labelPosition: [393, 340],
-    coverage: [[437, 239], [437, 372], ...reversed(cafeToFountain), ...reversed(stall9ToCafe).slice(1)],
-    aisles: [[[372, 305], [373, 339]], [[375, 345], [399, 350]], [[400, 355], [425, 357]]],
+    coverage: null,
+    aisles: [],
     queueAisle: [[373, 300], [372, 332]],
   },
   {
@@ -57,7 +61,7 @@ export const areas: CountingArea[] = [
   {
     name: 'Fountain and Raatihuone',
     labelPosition: [161, 443],
-    coverage: [...stall9ToFountain, ...fountainToCentral, [62, 619]],
+    coverage: [...fountainNorthEdge, ...fountainToCentral, [62, 619]],
     aisles: [[[170, 413], [170, 456]], [[182, 446], [240, 448]], [[218, 469], [250, 466]]],
   },
   {
@@ -80,3 +84,9 @@ export const areas: CountingArea[] = [
   },
 ];
 
+
+// The existing MQTT slot still carries transit/queue occupancy for the total
+// and recommendation engine, but is not a public map counting area.
+export function cameraForMap(camera: Camera): Camera {
+  return { ...camera, areas: camera.areas.filter(id => areas[id]?.coverage != null) };
+}

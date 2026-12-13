@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PrototypeTools } from '../prototype-tools/PrototypeTools';
 import type { MapStreamState } from '../../live-map/mapStream';
 import type { SimulatorCommand } from '../../live-map/protocol';
-import { areas } from './areas';
+import { areas, cameraForMap } from './areas';
 import { cameraLabel, cameraTotal, peoplePerMapDot } from './cameraOccupancy';
 import { VenueMap } from './VenueMap';
 import './market-map.css';
@@ -28,7 +28,7 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
   const [showCoverage, setShowCoverage] = useState(true);
   const [selectedCamera, setSelectedCamera] = useState<number | null>(null);
   const live = stream.status === 'connected' ? stream.snapshot : null;
-  const cameras = stream.snapshot?.cameras ?? [];
+  const cameras = stream.snapshot?.cameras.map(cameraForMap) ?? [];
   const counts = live?.counts ?? null;
   const queue = live?.opening_queue ?? null;
   const selected = selectedCamera === null ? null : cameras[selectedCamera];
@@ -43,7 +43,7 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
             <h1>Joulutori Flow</h1>
             {queue && (
               <p className="opening-queue" id="opening-queue">
-                <strong>Opening queue</strong> · {queue.waiting} waiting in A{queue.area + 1}
+                <strong>Opening queue</strong> · {queue.waiting} waiting near the café
               </p>
             )}
           </div>

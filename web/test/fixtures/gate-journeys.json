@@ -7,7 +7,7 @@
     ],
     "north": [
       {"sign":"north-market","walk":[[629,252],[629,269]],"take":"Right aisle"},
-      {"sign":"stall-47-fork","walk":[[580,303],[562,311]]}
+      {"sign":"stall-47-fork","walk":[[571,309],[562,311]]}
     ],
     "raatihuone": [
       {"sign":"raatihuone-entry","walk":[[171,505.5],[178,497]],"take":"Fountain side"},
