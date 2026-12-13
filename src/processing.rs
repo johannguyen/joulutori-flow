@@ -41,7 +41,7 @@ pub fn preview_frame(frame: u64) -> Option<MapSnapshot> {
     snapshot.total = total(&snapshot.counts);
     snapshot.gate_flow = Some(simulation.flow());
     snapshot.opening_queue = simulation.opening_queue();
-    snapshot.signs = signs(&snapshot.counts);
+    snapshot.signs = signs(&snapshot.counts, true);
     Some(snapshot)
 }
 
@@ -123,7 +123,7 @@ impl Processor {
             },
             gate_flow: reported_total.and(self.gate_flow),
             opening_queue: reported_total.and(self.opening_queue),
-            signs: signs(&counts),
+            signs: signs(&counts, self.simulator && running),
         }
     }
 
@@ -292,6 +292,22 @@ mod tests {
             assert_eq!(gate_fork.branches, ["→", "↑", "↑"]);
             assert_eq!(gate_fork.direction, None);
         }
+    }
+
+    #[test]
+    fn the_opening_demo_recommends_right_at_j02() {
+        let opening = preview_frame(0).unwrap();
+        assert_eq!(opening.opening_queue.unwrap().waiting, 12);
+        assert_eq!(opening.counts[1], Some(12));
+        assert_eq!(
+            opening
+                .signs
+                .iter()
+                .find(|sign| sign.display_id == 2)
+                .unwrap()
+                .direction,
+            Some("→")
+        );
     }
 
     fn report(readings: &[(&str, u32)], at: u64) -> CameraReport {

@@ -75,7 +75,7 @@ function isJunctionSign(value: unknown): value is JunctionSign {
     && value.branches.every(isDirection)
     && Array.isArray(value.branch_labels) && value.branch_labels.length === value.branches.length
     && (new Set(value.branches).size === value.branches.length
-      || (value.direction === null && value.branch_labels.every(label => typeof label === 'string' && label.trim().length > 0)
+      || (value.branch_labels.every(label => typeof label === 'string' && label.trim().length > 0)
         && new Set(value.branch_labels).size === value.branch_labels.length))
     && value.branch_labels.every(label => label === null || typeof label === 'string')
     && isMapPoint(value.decision_point) && isMapPoint(value.arrival_point)

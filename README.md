@@ -55,7 +55,7 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
 
 Open **Junction detector and manual controls** to try the geometry fixtures, adjust the manual sign preview, or place a camera on a custom map.
 
-The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. The map and kiosk show only the eight selected incoming faces. The named wayfinding faces show directions for their specific incoming approach, even when two destinations share an arrow. They do not highlight quieter aisles: the camera zones do not distinguish those named routes. The north entrance face uses separate fresh downstream counts to highlight the quieter of its two exits.
+The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. The map and kiosk show only the eight selected incoming faces. The named wayfinding faces show directions for their specific incoming approach, even when two destinations share an arrow. They do not highlight quieter aisles: the camera zones do not distinguish those named routes. The north entrance face uses separate fresh downstream counts to highlight the quieter of its two exits. In the simulator only, J02 also compares A2 (stall 4 road) against A6 (the shared right corridor). The opening queue makes it point right. It recommends only the first turn: A6 does not distinguish stalls 14 and 34.
 
 ### Walking in from the four gates
 

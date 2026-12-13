@@ -57,8 +57,8 @@ pub struct SignSnapshot {
     pub arrival_point: Point,
 }
 
-// These signs give directions to named destinations, not lane-by-lane
-// congestion advice. Two destinations may start with the same turn.
+// Two destinations may share their first turn. A turn recommendation does not
+// identify a specific destination unless the direction is unique.
 struct WayfindingSign {
     display_id: u8,
     id: &'static str,
@@ -246,10 +246,23 @@ impl Junction {
     }
 }
 
-pub fn signs(counts: &[Option<u32>; AREAS.len()]) -> Vec<SignSnapshot> {
+fn simulated_fountain_turn(counts: &[Option<u32>; AREAS.len()]) -> Option<&'static str> {
+    // Use simulated A2 (stall 4 road) and A6 (the shared right-hand corridor)
+    // as proxies. A6 does not distinguish the right turns at stalls 14 and 34.
+    let (stall_4, right_corridor) = counts[1].zip(counts[5])?;
+    route(&[stall_4, right_corridor], &[true, true], true).map(|index| ["↑", "→"][index])
+}
+
+pub fn signs(counts: &[Option<u32>; AREAS.len()], simulator_running: bool) -> Vec<SignSnapshot> {
     WAYFINDING_SIGNS
         .iter()
         .filter_map(WayfindingSign::plate)
+        .map(|mut sign| {
+            if simulator_running && sign.display_id == 2 {
+                sign.direction = simulated_fountain_turn(counts);
+            }
+            sign
+        })
         .chain(NORTH_ENTRANCE.plate(0, counts))
         .collect()
 }
@@ -276,7 +289,7 @@ mod tests {
 
     #[test]
     fn only_the_eight_marked_approaches_publish_a_screen() {
-        let plates = signs(&[None; AREAS.len()]);
+        let plates = signs(&[None; AREAS.len()], false);
         let mut ids = std::collections::BTreeSet::new();
         let mut mounts = std::collections::HashSet::new();
         for sign in &plates {
@@ -305,7 +318,7 @@ mod tests {
 
     #[test]
     fn entrance_faces_publish_named_routes_in_the_visitors_frame() {
-        let plates = signs(&[Some(30); AREAS.len()]);
+        let plates = signs(&[Some(30); AREAS.len()], false);
         for (id, arrows, labels) in [
             (
                 "raatihuone-entry",
@@ -367,8 +380,32 @@ mod tests {
     }
 
     #[test]
+    fn j02_compares_fresh_demo_corridors_without_recommending_in_live_mode() {
+        let mut counts = [None; AREAS.len()];
+        let direction = |counts: &[Option<u32>; AREAS.len()], running| {
+            signs(counts, running)
+                .into_iter()
+                .find(|sign| sign.display_id == 2)
+                .unwrap()
+                .direction
+        };
+
+        counts[1] = Some(12);
+        assert_eq!(direction(&counts, true), None);
+        counts[5] = Some(0);
+        assert_eq!(direction(&counts, true), Some("→"));
+        assert_eq!(direction(&counts, false), None);
+        counts[5] = Some(10);
+        assert_eq!(direction(&counts, true), None);
+        counts[5] = Some(16);
+        assert_eq!(direction(&counts, true), Some("↑"));
+        counts[1] = None;
+        assert_eq!(direction(&counts, true), None);
+    }
+
+    #[test]
     fn north_gate_screen_shows_left_and_right_to_arriving_visitors() {
-        let plates = signs(&[None; AREAS.len()]);
+        let plates = signs(&[None; AREAS.len()], false);
         let gate = plates
             .iter()
             .find(|sign| sign.id == "north-market")
