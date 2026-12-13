@@ -36,6 +36,7 @@ export interface OpeningQueue {
 export interface MapSnapshot {
   revision: number;
   simulator: boolean;
+  junction_test?: boolean;
   running: boolean;
   mqtt_connected: boolean;
   cameras: Camera[];
@@ -46,7 +47,7 @@ export interface MapSnapshot {
   signs: JunctionSign[];
 }
 
-export type SimulatorCommand = 'start' | 'stop';
+export type SimulatorCommand = 'start' | 'test' | 'stop';
 
 function isMapMarker(value: Record<string, unknown>): value is Record<string, unknown> & MapMarker {
   return typeof value.id === 'string' && value.id.length > 0
@@ -111,6 +112,7 @@ function isMapSnapshot(value: unknown): value is MapSnapshot {
   return isObject(value)
     && isNonNegativeInteger(value.revision)
     && typeof value.simulator === 'boolean'
+    && (value.junction_test === undefined || typeof value.junction_test === 'boolean')
     && typeof value.running === 'boolean'
     && typeof value.mqtt_connected === 'boolean'
     && Array.isArray(value.counts) && value.counts.length === AREA_COUNT && value.counts.every(isCount)

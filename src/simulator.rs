@@ -29,6 +29,7 @@ enum Gate {
     Kauppakatu,
     Raatihuone,
     Southeast,
+    North,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,8 +61,8 @@ const fn stop(area: Area, metres_to_next: u16, dwell_secs: u16) -> Stop {
         route_zones: match area {
             Northwest => &[RouteZone::Stall9],
             Info => &[RouteZone::Stall4],
-            NorthMarket => &[RouteZone::NorthWest, RouteZone::Stall47Left],
-            Northeast => &[RouteZone::NorthEast, RouteZone::Stall47Right],
+            NorthMarket => &[RouteZone::NorthWest],
+            Northeast => &[RouteZone::NorthEast],
             Fountain => &[RouteZone::FountainSide, RouteZone::Stall24],
             SouthAisle => &[RouteZone::Stall14],
             MarketRing => &[RouteZone::EastAisle, RouteZone::SaunaNorth],
@@ -111,12 +112,12 @@ struct GateSchedule {
 }
 
 // Distances and dwell times are demo estimates for local aisle connections.
-// The final leg in each journey ends at one of the three active gates.
-const GATES: [GateSchedule; 3] = [
+// The final leg in each journey ends at one of the four active gates.
+const GATES: [GateSchedule; 4] = [
     GateSchedule {
         gate: Gate::Kauppakatu,
         first_arrival: 1,
-        arrival_headway: 6,
+        arrival_headway: 4,
         journeys: [
             Journey {
                 stops: &[
@@ -137,7 +138,7 @@ const GATES: [GateSchedule; 3] = [
     GateSchedule {
         gate: Gate::Raatihuone,
         first_arrival: 4,
-        arrival_headway: 9,
+        arrival_headway: 6,
         journeys: [
             Journey {
                 stops: &[
@@ -157,17 +158,15 @@ const GATES: [GateSchedule; 3] = [
     GateSchedule {
         gate: Gate::Southeast,
         first_arrival: 7,
-        arrival_headway: 8,
+        arrival_headway: 5,
         journeys: [
             Journey {
                 stops: &[
                     stop(Stage, 26, 12),
                     stop(Northeast, 28, 35),
-                    stop(NorthMarket, 28, 6),
-                    stop(Info, 24, 10),
-                    stop(Northwest, 17, 5),
+                    stop(NorthMarket, 14, 6),
                 ],
-                exit: Gate::Kauppakatu,
+                exit: Gate::North,
             },
             Journey {
                 stops: &[
@@ -177,6 +176,29 @@ const GATES: [GateSchedule; 3] = [
                     stop(Fountain, 14, 8),
                 ],
                 exit: Gate::Raatihuone,
+            },
+        ],
+    },
+    GateSchedule {
+        gate: Gate::North,
+        first_arrival: 3,
+        arrival_headway: 5,
+        journeys: [
+            Journey {
+                stops: &[
+                    stop(NorthMarket, 28, 8),
+                    stop(Info, 24, 12),
+                    stop(Northwest, 17, 5),
+                ],
+                exit: Gate::Kauppakatu,
+            },
+            Journey {
+                stops: &[
+                    stop(NorthMarket, 28, 5),
+                    stop(Northeast, 26, 24),
+                    stop(Stage, 23, 12),
+                ],
+                exit: Gate::Southeast,
             },
         ],
     },
@@ -328,6 +350,25 @@ impl Simulation {
     }
 }
 
+// Preview every named branch next to the others, without inventing a crowd.
+pub const JUNCTION_TEST_HOLD_SECS: u64 = 4;
+pub const JUNCTION_TEST_STAGES: usize = 5;
+
+pub fn junction_test_counts(stage: usize) -> RouteCounts {
+    let slot = stage % JUNCTION_TEST_STAGES;
+    if slot == JUNCTION_TEST_STAGES - 1 {
+        return RouteCounts::new();
+    }
+    ROUTE_LAYOUT
+        .iter()
+        .map(|&(face, _, routes)| {
+            let mut counts = vec![12; routes.len()];
+            counts[slot % routes.len()] = 1;
+            (face.into(), counts)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -382,17 +423,25 @@ mod tests {
         assert_eq!(sim.counts()[Info as usize], 0);
         sim.advance_to(21);
         assert_eq!(sim.counts()[Info as usize], 1);
-        sim.advance_to(79);
         assert_eq!(sim.flow().exited, 0);
-        sim.advance_to(80);
-        assert_eq!(sim.flow().exited, 1);
+    }
+
+    #[test]
+    fn busy_demo_admits_visitors_at_all_four_gates_in_the_first_minute() {
+        let mut sim = Simulation::opening_demo();
+        let warmup = sim.gate_flow;
+        sim.advance_to(60);
+        let arrivals = std::array::from_fn::<_, { GATES.len() }, _>(|index| {
+            sim.gate_flow[index].entered - warmup[index].entered
+        });
+        assert_eq!(arrivals, [15, 10, 11, 12]); // Kauppakatu, Raatihuone, southeast, north
     }
 
     #[test]
     fn only_gate_crossings_change_the_market_total() {
         let mut sim = Simulation::default();
-        let mut prior = [GateFlow::default(); 3];
-        let gate_areas = [Northwest, Fountain, Stage];
+        let mut prior = [GateFlow::default(); GATES.len()];
+        let gate_areas = [Northwest, Fountain, Stage, NorthMarket];
 
         for schedule in &GATES {
             for journey in &schedule.journeys {

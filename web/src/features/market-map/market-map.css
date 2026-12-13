@@ -84,6 +84,12 @@
 }
 .junction-marker:focus-visible { outline: 2px solid #fff4bc; }
 .junction-marker[data-directed="true"] { background: #c9fd9d; }
+.map-route-symbol { display: block; }
+.map-walking-trace {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  visibility: hidden; pointer-events: none;
+}
+.junction-marker:is(:hover, :focus-visible) + .map-walking-trace { visibility: visible; }
 .person {
   width: clamp(2px, .42cqw, 5px); aspect-ratio: 1; border-radius: 50%;
   background: #9c2926; box-shadow: 0 0 0 1px #fff3ccbd;

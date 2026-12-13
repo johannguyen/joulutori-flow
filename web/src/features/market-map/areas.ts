@@ -9,39 +9,38 @@ interface CountingArea {
   queueAisle?: [Point, Point];
 }
 
-// C1 shares these edges across its counting zones. Follow the gaps between
-// stalls instead of cutting through the stall rows or the fountain.
-const northwestToInfo: Point[] = [
-  [278, 145], [278, 183], [264, 208], [247, 234], [269, 252],
-  [253, 280], [245, 285], [237, 300], [236, 319], [244, 330], [255, 345],
+// Trace the split at J01. A1 owns the shared entrance and the full aisle
+// toward stall 9. A2 starts on the café side of the fork, not on the stall 9 aisle.
+const stall9ToCafe: Point[] = [
+  [379, 213], [374, 252], [370, 272], [367, 289], [359, 311], [353, 333], [345, 354],
 ];
-const northwestToFountain: Point[] = [
-  [62, 374], [150, 374], [159, 373], [174, 351], [187, 337],
-  [210, 334], [231, 329], [255, 345],
+const stall9ToFountain: Point[] = [
+  [62, 374], [150, 374], [159, 373], [174, 351], [187, 337], [210, 334],
+  [230, 329], [260, 340], [284, 352], [307, 362], [330, 361], [345, 354],
 ];
-const infoToFountain: Point[] = [[255, 345], [263, 350], [270, 372]];
+const cafeToFountain: Point[] = [[345, 354], [348, 372]];
 
-// Between the Raatihuone stall row and the central aisle. A5 and A6
-// use the same edge in opposite directions, so no cells overlap or go missing.
+// C1 and C2 share this edge around the fountain and the inner stall row.
 const fountainToCentral: Point[] = [
-  [270, 372], [270, 415], [258, 455], [252, 505], [257, 538],
-  [274, 579], [264, 593], [264, 619],
+  [348, 372], [324, 380], [309, 386], [294, 410], [282, 429], [270, 449],
+  [254, 482], [252, 505], [257, 538], [274, 579], [264, 593], [264, 619],
 ];
 const reversed = (points: Point[]) => [...points].reverse();
 
 export const areas: CountingArea[] = [
   {
-    name: 'Kauppakatu and northwest stalls',
-    labelPosition: [205, 279],
-    coverage: [[62, 145], ...northwestToInfo, ...reversed(northwestToFountain).slice(1)],
-    aisles: [[[185, 196], [204, 195]], [[212, 214], [232, 220]], [[193, 330], [230, 325]]],
+    name: 'Kauppakatu and stall 9 aisle',
+    labelPosition: [238, 222],
+    coverage: [[62, 145], [290, 145], ...stall9ToCafe, ...reversed(stall9ToFountain).slice(1)],
+    aisles: [[[185, 194], [214, 203]], [[244, 224], [274, 237]], [[288, 246], [318, 261]],
+      [[349, 298], [345, 316]], [[342, 326], [331, 344]]],
   },
   {
-    name: 'Donut cafe west and entrance aisle',
-    labelPosition: [320, 261],
-    coverage: [[337, 164], [437, 239], [437, 372], ...reversed(infoToFountain), ...reversed(northwestToInfo).slice(1)],
-    aisles: [[[332, 275], [352, 323]], [[329, 352], [402, 352]], [[372, 358], [406, 358]]],
-    queueAisle: [[352, 285], [365, 328]],
+    name: 'Café-side aisle after J01',
+    labelPosition: [393, 340],
+    coverage: [[437, 239], [437, 372], ...reversed(cafeToFountain), ...reversed(stall9ToCafe).slice(1)],
+    aisles: [[[372, 305], [373, 339]], [[375, 345], [399, 350]], [[400, 355], [425, 357]]],
+    queueAisle: [[373, 300], [372, 332]],
   },
   {
     name: 'Donut cafe east and north stalls',
@@ -58,7 +57,7 @@ export const areas: CountingArea[] = [
   {
     name: 'Fountain and Raatihuone',
     labelPosition: [161, 443],
-    coverage: [...northwestToFountain, ...infoToFountain.slice(1, -1), ...fountainToCentral, [62, 619]],
+    coverage: [...stall9ToFountain, ...fountainToCentral, [62, 619]],
     aisles: [[[170, 413], [170, 456]], [[182, 446], [240, 448]], [[218, 469], [250, 466]]],
   },
   {

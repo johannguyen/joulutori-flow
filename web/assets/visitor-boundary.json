@@ -11,7 +11,7 @@
   ],
   "gates": [
     { "id": "kauppakatu", "segment": [[165, 198], [181, 164]], "simulated": true },
-    { "id": "north", "segment": [[615, 252], [648, 252]], "simulated": false },
+    { "id": "north", "segment": [[615, 252], [648, 252]], "simulated": true },
     { "id": "raatihuone", "segment": [[187, 518], [155, 493]], "simulated": true },
     { "id": "southeast", "segment": [[948, 577], [928, 602]], "simulated": true }
   ]

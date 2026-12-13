@@ -19,8 +19,11 @@ export function DirectionSign({ sign, direction }: Props) {
   const selected = direction && sign ? sign.recommended_branch ?? (unique ? first : -1) : -1;
   const destination = sign?.branch_labels[selected] ?? null;
   const arrow = sign && direction ? roadArrow(sign.id, direction, destination) : null;
+  const cue = direction === '↑' && arrow && (sign?.id === 'kauppakatu' || sign?.id === 'donut-east-via-2')
+    ? arrow.crossing ? 'straight ahead, pass one junction, then right' : 'straight ahead, then right'
+    : direction ? directionHeadings[direction] : '';
   const description = direction
-    ? `Recommended: ${directionHeadings[direction]}${destination ? ` toward ${destination}` : ''}`
+    ? `Recommended: ${cue}${destination ? ` toward ${destination}` : ''}`
     : 'Neutral: no recommended direction';
 
   return (
@@ -32,6 +35,7 @@ export function DirectionSign({ sign, direction }: Props) {
         <svg className="road-arrow" viewBox="0 0 48 32" width="1em" height=".8em"
           aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
           strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+          {arrow.crossing && <polyline points={arrow.crossing} strokeWidth="2.5" />}
           <polyline points={arrow.stem} />
           <polyline points={arrow.head} />
         </svg>

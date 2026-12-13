@@ -1,9 +1,11 @@
-import { DirectionSign, directionHeadings } from '../../shared/DirectionSign';
+import { directionHeadings } from '../../shared/DirectionSign';
 import { arrivalSide, groupSigns } from '../../shared/signApproaches';
 import type { Camera, JunctionSign, OpeningQueue } from '../../live-map/protocol';
 import { junctionCode } from '../../shared/junctionCode';
 import { venueMapImage } from '../../shared/venue';
 import { areas } from './areas';
+import { MapRouteSign, MapRouteTrace } from './MapRouteSign';
+import { recommendedWalkingPath } from './walkingPaths';
 import { cameraLabel, cameraTotal } from './cameraOccupancy';
 import type { AreaCounts } from './cameraOccupancy';
 import { AreaCountsLayer, CoverageLayer } from './CoverageLayer';
@@ -83,7 +85,9 @@ export function VenueMap({
           const dy = decision_point[1] - ay;
           const heading = Math.atan2(dy, dx);
           const recommended = connected ? direction : null;
-          const state = recommended ? directionHeadings[recommended] : 'neutral';
+          const path = recommendedWalkingPath(sign, recommended);
+          const destination = sign.recommended_branch == null ? null : sign.branch_labels[sign.recommended_branch];
+          const state = path && recommended ? destination ?? directionHeadings[recommended] : 'neutral';
           const label = `${code} · ${name} · from ${arrivalSide(sign)} · ${state} · open monitor`;
           return (
             <div key={id}>
@@ -94,10 +98,11 @@ export function VenueMap({
               }} />
               <a className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}
                 href={`/junction?id=${encodeURIComponent(id)}`}
-                data-directed={recommended !== null}
+                data-directed={path !== null}
                 aria-label={label} title={label}>
-                <DirectionSign sign={sign} direction={recommended} />
+                <MapRouteSign path={path} />
               </a>
+              {path && <MapRouteTrace path={path} />}
             </div>
           );
         })}

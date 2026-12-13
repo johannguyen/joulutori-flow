@@ -2,7 +2,10 @@ use crate::{
     coverage::{minimum_camera_plan, Camera, AREAS},
     junctions::{route_layout, signs, RouteCounts, SignSnapshot},
     mqtt::CameraReport,
-    simulator::{GateFlow, OpeningQueue, Simulation, REPORT_INTERVAL_SECS},
+    simulator::{
+        junction_test_counts, GateFlow, OpeningQueue, Simulation, JUNCTION_TEST_HOLD_SECS,
+        REPORT_INTERVAL_SECS,
+    },
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -21,6 +24,7 @@ const MAX_FUTURE_MS: u64 = 2_000;
 pub struct MapSnapshot {
     pub revision: u64,
     pub simulator: bool,
+    pub junction_test: bool,
     pub running: bool,
     pub mqtt_connected: bool,
     pub cameras: Vec<Camera>,
@@ -69,12 +73,14 @@ pub enum Input {
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Command {
     Start,
+    Test,
     Stop,
 }
 
 pub struct Processor {
     cameras: Vec<Camera>,
     simulator: bool,
+    junction_test: bool,
     mqtt_connected: bool,
     started_at: Option<u64>,
     readings: [Option<(u64, u32)>; AREAS.len()],
@@ -97,6 +103,7 @@ impl Processor {
         Self {
             cameras: minimum_camera_plan(),
             simulator,
+            junction_test: false,
             mqtt_connected: false,
             started_at: None,
             readings: [None; AREAS.len()],
@@ -124,6 +131,7 @@ impl Processor {
         MapSnapshot {
             revision,
             simulator: self.simulator,
+            junction_test: self.junction_test,
             running,
             mqtt_connected: self.mqtt_connected,
             cameras: self.cameras.clone(),
@@ -205,11 +213,15 @@ impl Processor {
 
     fn apply(&mut self, input: Input, now: u64) {
         match input {
-            Input::Control(Command::Start) if self.simulator && self.started_at.is_none() => {
+            Input::Control(command @ (Command::Start | Command::Test))
+                if self.simulator && self.started_at.is_none() =>
+            {
+                self.junction_test = matches!(command, Command::Test);
                 self.started_at = Some(now);
             }
             Input::Control(Command::Stop) if self.simulator => {
                 self.started_at = None;
+                self.junction_test = false;
                 self.readings.fill(None);
                 self.route_readings.clear();
                 self.pending_frame = None;
@@ -248,12 +260,12 @@ impl Processor {
                 input = inputs.recv() => {
                     let Some(input) = input else { break };
                     let now = now_ms();
-                    let starting = self.simulator && matches!(input, Input::Control(Command::Start))
+                    let starting = self.simulator && matches!(input, Input::Control(Command::Start | Command::Test))
                         && self.started_at.is_none();
                     let reconnecting = matches!(input, Input::Broker(true)) && !self.mqtt_connected;
                     self.apply(input, now);
                     if starting {
-                        simulation = Simulation::opening_demo();
+                        simulation = if self.junction_test { Simulation::default() } else { Simulation::opening_demo() };
                         simulation_clock = time::Instant::now();
                     }
                     if starting || reconnecting { timer.reset_immediately(); }
@@ -262,7 +274,8 @@ impl Processor {
                 _ = timer.tick() => {
                     let now = now_ms();
                     if self.started_at.is_some() && self.mqtt_connected {
-                        simulation.advance_to(simulation_clock.elapsed().as_secs());
+                        let seconds = simulation_clock.elapsed().as_secs();
+                        if !self.junction_test { simulation.advance_to(seconds); }
                         last_capture = now.max(last_capture + 1);
                         self.pending_frame = Some(PendingFrame {
                             captured_at: last_capture,
@@ -272,7 +285,9 @@ impl Processor {
                             opening_queue: simulation.opening_queue(),
                         });
                         let counts = simulation.counts();
-                        let routes = simulation.route_counts();
+                        let routes = if self.junction_test {
+                            junction_test_counts((seconds / JUNCTION_TEST_HOLD_SECS) as usize)
+                        } else { simulation.route_counts() };
                         for camera in &self.cameras { publish(camera, last_capture, &counts, &routes); }
                     }
                     now
@@ -282,6 +297,7 @@ impl Processor {
                 let next = self.snapshot(time, previous.revision + 1);
                 if (
                     next.running,
+                    next.junction_test,
                     next.mqtt_connected,
                     next.counts,
                     next.gate_flow,
@@ -289,6 +305,7 @@ impl Processor {
                     &next.signs,
                 ) == (
                     previous.running,
+                    previous.junction_test,
                     previous.mqtt_connected,
                     previous.counts,
                     previous.gate_flow,
@@ -307,6 +324,64 @@ impl Processor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sign_test_sweeps_all_branches_together_then_goes_neutral() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../web/test/fixtures/gate-journeys.json")).unwrap();
+        let expected = fixture["signs"].as_object().unwrap();
+        let mut visited = RouteCounts::new();
+        for stage in 0..crate::simulator::JUNCTION_TEST_STAGES {
+            let frame = signs(&junction_test_counts(stage));
+            assert_eq!(frame.len(), expected.len());
+            for sign in frame {
+                let info = &expected[sign.id];
+                let choices = info["choices"].as_array().unwrap();
+                assert_eq!(serde_json::json!(sign.arrival_point), info["arrival"]);
+                assert_eq!(serde_json::json!([sign.x, sign.y]), info["mount"]);
+                assert_eq!(sign.branch_labels.len(), choices.len());
+                for (route, choice) in choices.iter().enumerate() {
+                    assert_eq!(sign.branch_labels[route], choice[0].as_str());
+                    assert!(choice[1]
+                        .as_str()
+                        .unwrap()
+                        .starts_with(sign.branches[route]));
+                }
+                if stage == crate::simulator::JUNCTION_TEST_STAGES - 1 {
+                    assert_eq!(sign.direction, None);
+                    assert_eq!(sign.recommended_branch, None);
+                } else {
+                    let route = stage % choices.len();
+                    assert_eq!(sign.recommended_branch, Some(route));
+                    assert_eq!(sign.direction, Some(sign.branches[route]));
+                    visited
+                        .entry(sign.id.into())
+                        .or_default()
+                        .push(route as u32);
+                }
+            }
+        }
+        for (id, routes) in visited {
+            for index in 0..expected[&id]["choices"].as_array().unwrap().len() {
+                assert!(routes.contains(&(index as u32)), "{id} route {index}");
+            }
+        }
+    }
+
+    #[test]
+    fn sign_test_cannot_start_on_live_cameras_and_can_stop_in_simulator() {
+        let mut live = Processor::new(false);
+        live.apply(Input::Control(Command::Test), 1);
+        assert!(!live.snapshot(1, 0).junction_test);
+        assert!(!live.snapshot(1, 0).running);
+
+        let mut demo = Processor::new(true);
+        demo.apply(Input::Control(Command::Test), 2);
+        assert!(demo.snapshot(2, 0).junction_test);
+        demo.apply(Input::Control(Command::Stop), 3);
+        assert!(!demo.snapshot(3, 0).junction_test);
+        assert!(!demo.snapshot(3, 0).running);
+    }
 
     #[test]
     fn opening_queue_remains_visible_without_a_sign_at_the_queue() {
