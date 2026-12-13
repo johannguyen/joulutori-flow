@@ -12,7 +12,8 @@ interface CountingArea {
 }
 
 // A1 is a single walking corridor from the stall 1 end of Kauppakatu
-// to the aisle next to stall 9. Allow a small band over the stall fronts\n// for people browsing, but leave the fork and the adjacent road unzoned.
+// to the aisle next to stall 9. Allow a small band over the stall fronts
+// for people browsing, but leave the fork and the adjacent road unzoned.
 const stall1To9Aisle: Point[] = [
   [176, 167], [201, 180], [232, 195], [263, 211], [295, 228], [329, 244],
   [353, 262], [366, 280], [366, 296], [360, 321], [349, 341], [338, 355],
@@ -24,12 +25,36 @@ const fountainNorthEdge: Point[] = [
   [230, 329], [260, 340], [284, 352], [307, 362], [330, 361], [345, 354],
 ];
 
-// C1 and C2 share this edge around the fountain and the inner stall row.
+// Keep the fountain coverage on the outer side of the inner stall row.
 const fountainToCentral: Point[] = [
   [348, 372], [324, 380], [309, 386], [294, 410], [282, 429], [270, 449],
   [254, 482], [252, 505], [257, 538], [274, 579], [264, 593], [264, 619],
 ];
-const reversed = (points: Point[]) => [...points].reverse();
+
+// Central camera: trace the walking corridors, allowing a small amount of
+// frontage for browsers rather than coloring whole stall blocks.
+const northGateAisle: Point[] = [
+  [513, 344], [518, 324], [523, 307], [533, 300], [550, 284], [575, 273],
+  [597, 264], [608, 265], [614, 250], [646, 250], [650, 268], [660, 288],
+  [677, 298], [683, 321], [680, 346], [674, 366], [659, 366], [663, 346],
+  [647, 329], [632, 320], [614, 319], [591, 320], [570, 335], [550, 346],
+  [534, 349], [520, 349],
+];
+const centralSouthAisle: Point[] = [
+  [396, 381], [425, 381], [435, 397], [442, 414], [440, 436], [439, 459],
+  [438, 483], [433, 510], [426, 534], [415, 553], [403, 568], [389, 587],
+  [380, 612], [337, 612], [330, 596], [333, 576], [352, 555], [373, 544],
+  [387, 523], [393, 499], [394, 477], [393, 452], [393, 430], [394, 413],
+];
+const marketRingAisle: Point[] = [
+  [492, 365], [512, 361], [526, 367], [533, 391], [537, 413], [552, 436],
+  [570, 455], [592, 472], [622, 485], [648, 493], [674, 493], [685, 510],
+  [685, 559], [672, 574], [644, 577], [613, 567], [589, 561], [565, 557],
+  [547, 553], [546, 541], [561, 541], [585, 547], [614, 549], [646, 556],
+  [669, 553], [675, 538], [665, 521], [641, 516], [612, 506], [585, 492],
+  [560, 482], [541, 466], [523, 449], [510, 430], [497, 419], [492, 400],
+  [492, 381],
+];
 
 export const areas: CountingArea[] = [
   {
@@ -47,10 +72,11 @@ export const areas: CountingArea[] = [
     queueAisle: [[373, 300], [372, 332]],
   },
   {
-    name: 'Donut cafe east and north stalls',
-    labelPosition: [582, 308],
-    coverage: [[437, 239], [685, 248], [685, 372], [437, 372]],
-    aisles: [[[526, 315], [548, 301]], [[589, 296], [642, 296]], [[453, 351], [516, 351]]],
+    name: 'North gate and north stalls aisle',
+    labelPosition: [595, 300],
+    coverage: northGateAisle,
+    aisles: [[[528, 329], [543, 315]], [[563, 305], [605, 292]], [[623, 275], [628, 302]],
+      [[646, 308], [668, 338]]],
   },
   {
     name: 'Glögg restaurant and northeast stalls',
@@ -65,16 +91,18 @@ export const areas: CountingArea[] = [
     aisles: [[[170, 413], [170, 456]], [[182, 446], [240, 448]], [[218, 469], [250, 466]]],
   },
   {
-    name: 'Central aisles and Hämeenkatu',
-    labelPosition: [347, 537],
-    coverage: [[485, 372], [485, 619], ...reversed(fountainToCentral)],
-    aisles: [[[421, 384], [416, 491]], [[310, 565], [364, 553]], [[345, 577], [383, 568]]],
+    name: 'Central aisle toward Hämeenkatu',
+    labelPosition: [392, 550],
+    coverage: centralSouthAisle,
+    aisles: [[[412, 393], [417, 420]], [[417, 431], [419, 477]], [[419, 489], [408, 532]],
+      [[400, 546], [382, 570]], [[365, 575], [352, 600]]],
   },
   {
-    name: 'Market ring and sauna',
-    labelPosition: [565, 565],
-    coverage: [[485, 372], [685, 372], [685, 619], [485, 619]],
-    aisles: [[[572, 375], [623, 423]], [[537, 466], [588, 489]], [[593, 557], [656, 570]]],
+    name: 'Market ring and sauna approach',
+    labelPosition: [591, 482],
+    coverage: marketRingAisle,
+    aisles: [[[512, 378], [518, 411]], [[528, 431], [552, 458]], [[575, 477], [608, 493]],
+      [[632, 503], [666, 515]], [[657, 562], [617, 559]], [[603, 555], [561, 548]]],
   },
   {
     name: 'Stage and theatre entrance',

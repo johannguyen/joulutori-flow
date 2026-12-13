@@ -33,7 +33,7 @@ test('A1 covers the stall 1–9 aisle and leaves the café-side junction unzoned
   }
   assert.deepEqual(owners([228, 402]), [4], 'fountain remains in A5');
   assert.deepEqual(owners([199, 512]), [4], 'stall 24 remains in A5');
-  assert.deepEqual(owners([275, 466]), [5], 'central stall row remains under C2');
+  assert.deepEqual(owners([418, 462]), [5], 'central aisle remains under C2');
 });
 
 test('A2 is not a displayed camera area and its telemetry index does not move', () => {
@@ -73,5 +73,47 @@ test('A1 reaches the stall fronts without absorbing the next aisle or junction',
   }
   for (const point of [[367,289], [373,303], [390,340]]) {
     assert.deepEqual(owners(point), [], point.join(', '));
+  }
+});
+
+test('the C2 overlay covers three distinct walking zones, not large rectangles over stalls', () => {
+  const anchors = [
+    [2, [[629, 269], [605, 297], [665, 337]]], // A3, north gate and aisle branches
+    [5, [[410, 395], [418, 462], [355, 592]]], // A6, central and southern aisle
+    [6, [[513, 407], [595, 484], [657, 562]]], // A7, ring and sauna approach
+  ];
+  for (const [area, corridor] of anchors) {
+    for (const [x, y] of corridor) {
+      for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) {
+        const point = [x + dx, y + dy];
+        assert.ok(contains(outline, point));
+        assert.deepEqual(owners(point), [area], point.join(', '));
+      }
+    }
+  }
+  for (const point of [[486, 309], [372, 461], [320, 542], [585, 391], [645, 541]]) {
+    assert.deepEqual(owners(point), [], point.join(', '));
+  }
+});
+
+test('central coverage does not overlap adjacent areas and its simulated dots stay within it', () => {
+  for (let x = 245.17; x < 705; x += 2) {
+    for (let y = 250.31; y < 619; y += 2) {
+      const point = [x, y];
+      if (!contains(outline, point)) continue;
+      assert.ok(owners(point).length <= 1, point.join(', '));
+    }
+  }
+  for (const index of [2, 5, 6]) {
+    const { aisles, labelPosition } = areas[index];
+    assert.deepEqual(owners(labelPosition), [index]);
+    for (const [[ax, ay], [bx, by]] of aisles) {
+      for (let j = 0; j <= 10; j++) {
+        for (const offset of [-3, 0, 3]) {
+          const point = [ax + (bx - ax) * j / 10 + offset, ay + (by - ay) * j / 10 - offset];
+          assert.deepEqual(owners(point), [index], point.join(', '));
+        }
+      }
+    }
   }
 });
