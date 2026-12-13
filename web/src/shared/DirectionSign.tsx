@@ -1,8 +1,8 @@
 import type { Direction } from '../live-map/protocol';
 
 const headings: Record<Direction, string> = {
-  '←': 'left', '→': 'right', '↑': 'up', '↓': 'down',
-  '↖': 'upper left', '↗': 'upper right', '↙': 'lower left', '↘': 'lower right',
+  '←': 'left', '→': 'right', '↑': 'straight ahead', '↓': 'back',
+  '↖': 'ahead left', '↗': 'ahead right', '↙': 'sharp left', '↘': 'sharp right',
 };
 
 interface Props {
@@ -33,7 +33,7 @@ export function DirectionSign({ className, junctionId, branches, labels, directi
       data-recommended-direction={direction ?? undefined}
     >
       {branches.length === 0 ? '–' : branches.map((branch, index) => (
-        <span key={branch} className="plate-arrow" data-recommended={branch === direction} aria-hidden="true">
+        <span key={branch} className="plate-arrow" data-direction={branch} data-recommended={branch === direction} aria-hidden="true">
           <span className="plate-glyph">{branch}</span>
           {labels[index] && <span className="plate-label">{labels[index]}</span>}
         </span>

@@ -39,7 +39,8 @@ export function JunctionDisplayPage({ stream }: { stream: MapStreamState }) {
   if (sign || (confirmed && !stream.snapshot)) {
     return (
       <main className="junction-display" data-revision={connected ? stream.snapshot.revision : undefined}>
-        <DirectionSign className="display-arrow" junctionId={confirmed}
+        <p className="display-location">{sign ? `${junctionCode(sign.display_id)} · ${sign.name}` : 'Waiting for junction data'}</p>
+        <DirectionSign className="display-arrow" junctionId={confirmed} name={sign?.name}
           branches={sign?.branches ?? []} labels={sign?.branch_labels ?? []}
           direction={connected ? sign?.direction ?? null : null} />
       </main>

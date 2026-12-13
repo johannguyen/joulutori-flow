@@ -1,5 +1,4 @@
 import type { Camera, JunctionSign, OpeningQueue } from '../../live-map/protocol';
-import { DirectionSign } from '../../shared/DirectionSign';
 import { junctionCode } from '../../shared/junctionCode';
 import { venueMapImage } from '../../shared/venue';
 import { areas } from './areas';
@@ -70,30 +69,32 @@ export function VenueMap({
       <CrowdLayer counts={counts} peoplePerDot={peoplePerDot} openingQueue={openingQueue} />
       <AreaCountsLayer cameras={cameras} counts={counts} openingQueue={openingQueue} />
       <div className="equipment">
-        {signs.map(({ id, display_id, name, x, y, branches, branch_labels, direction, decision_point }) => {
+        {signs.map(({ id, display_id, name, x, y, direction, decision_point, arrival_point }) => {
           const code = junctionCode(display_id);
-          const dx = decision_point ? decision_point[0] - x : 0;
-          const dy = decision_point ? decision_point[1] - y : 0;
+          const [ax, ay] = arrival_point;
+          const dx = decision_point[0] - ax;
+          const dy = decision_point[1] - ay;
+          const heading = Math.atan2(dy, dx);
+          const label = `${code} · ${name} · open the visitor-facing display`;
           return (
             <div key={id}>
-              {decision_point && (
-                <>
-                  <span className="junction-approach-line" aria-hidden="true" style={{
-                    ...mapPoint(x, y),
-                    width: `${100 * Math.hypot(dx, dy) / MAP_WIDTH}%`,
-                    transform: `rotate(${Math.atan2(dy, dx)}rad)`,
-                  }} />
-                  <span className="junction-decision-point" style={mapPoint(...decision_point)}
-                    role="img" aria-label={`${code} junction`} title={`${code} junction`} />
-                </>
-              )}
-              <div className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}>
-                <DirectionSign className="junction-sign" junctionId={id}
-                  name={`${code} · ${name}${decision_point ? ' approach sign' : ''}`}
-                  branches={branches} labels={branch_labels}
-                  direction={connected ? direction : null} />
+              <span className="junction-approach-line" aria-hidden="true" style={{
+                ...mapPoint(ax, ay),
+                width: `${100 * Math.hypot(dx, dy) / MAP_WIDTH}%`,
+                transform: `rotate(${heading}rad)`,
+              }} />
+              <span className="junction-decision-point" style={mapPoint(...decision_point)}
+                role="img" aria-label={`${code} junction`} title={`${code} junction`} />
+              <a className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}
+                data-directed={connected && direction !== null}
+                aria-label={label} title={label} href={`/junction?id=${encodeURIComponent(id)}`}>
+                <svg className="junction-face" viewBox="-12 -12 24 24" aria-hidden="true"
+                  style={{ transform: `rotate(${heading}rad)` }}>
+                  <rect x="-3" y="-8" width="6" height="16" rx="1.5" />
+                  <path d="M -10 -3 L -7 0 L -10 3" />
+                </svg>
                 <span className="junction-id" aria-hidden="true">{code}</span>
-              </div>
+              </a>
             </div>
           );
         })}

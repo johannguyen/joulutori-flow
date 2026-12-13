@@ -288,7 +288,7 @@ mod tests {
                 .unwrap();
             assert_eq!(queue.waiting, 12);
             assert_eq!(sign.direction, Some("→"));
-            assert_eq!(sign.decision_point, Some((461, 355)));
+            assert_eq!(sign.decision_point, (461, 355));
             assert_eq!((sign.x, sign.y), (457, 375));
             assert_eq!(sign.branch_labels, [Some("J04"), Some("J08")]);
             let gate_fork = snapshot
@@ -296,7 +296,7 @@ mod tests {
                 .iter()
                 .find(|sign| sign.id == "kauppakatu")
                 .unwrap();
-            assert_eq!(gate_fork.direction, Some("↙"));
+            assert_eq!(gate_fork.direction, Some("↗"));
         }
     }
 

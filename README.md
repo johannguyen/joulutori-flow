@@ -39,8 +39,8 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
 ## Use the demo
 
 1. Open the [full map](http://127.0.0.1:7878/) and [junction picker](http://127.0.0.1:7878/junction) side by side. Click **Run simulator** on the map.
-2. Follow the Kauppakatu entrance aisle past stall 4 to **J01**. Its plate shows **Straight** and **Right turn**. At the opening, the quieter route is the right turn.
-3. Select **J03 · Donut cafe split** and click **Confirm junction**. Its approach plate shows **J04** to the left and **J08** to the right. The opening queue makes J08 the suggested direction. The small diamond marks the split ahead. Press **Esc** to pick another junction, or open [J03 directly](http://127.0.0.1:7878/junction?id=donut-west).
+2. Follow the Kauppakatu entrance aisle past stall 4 to **J01**. Click the narrow display marker just before the fork. The visitor-facing board shows **Straight** and **Right turn** from the Kauppakatu approach. At the opening, the quieter route is the right turn.
+3. Select **J03 · Donut cafe split** and click **Confirm junction**. Its approach plate shows **J04** to the left and **J08** to the right. The opening queue makes J08 the suggested direction. The small diamond marks the split ahead; the narrow marker is the display location, not the turn itself. Press **Esc** to pick another junction, or open [J03 directly](http://127.0.0.1:7878/junction?id=donut-west).
 4. Use the map legend to read camera coverage and counts.
 
    | Map mark | Meaning |
@@ -49,13 +49,30 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
    | Tinted area with a solid outline | The combined footprint assigned to that camera, clipped to the modeled visitor boundary. |
    | Dark green perimeter and green gate marks | The visitor boundary, with three solid marks for the simulation gates and a dashed mark for the north opening. |
    | Dashed border and badge such as `A1 24` | One counting area and the current number of people in it. A dash means the reading is unavailable. |
-   | Two-arrow plate and ID such as `J03` | Both onward aisles for that approach. A highlight marks the quieter route. Both arrows remain visible when the sign is neutral. |
+   | Narrow display marker and ID such as `J03` | Click to open the visitor-facing board. The chevron shows the approach and the diamond is the turn. A green marker means the board recommends one aisle. |
 
 5. Toggle **Camera coverage** to hide the camera tints and their borders while keeping the visitor boundary, gates, camera pins and area counts visible. **Stop simulator** clears the area readings, resets the market total to zero, and returns all signs to neutral.
 
 Open **Junction detector and manual controls** to try the geometry fixtures, adjust the manual sign preview, or place a camera on a custom map.
 
-The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. Gate openings, straight sections, and the fountain loop are excluded from the sign layout. The positions and routes still need an on-site check.
+The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. Gate openings, straight sections, and the fountain loop are excluded from the sign layout. Each display has one modeled approach. The board converts the traced branch vectors into the visitor’s left, straight, and right rather than using north-up map arrows. It does not show a reversed face to arrivals from unmodeled aisles.
+
+### Proposed display locations
+
+Coordinates use the 1050 × 668 reference map, with the origin at top left. The mounts sit to the side of their incoming aisle, before the diamond. This is a schematic placement, not an installed sign plan.
+
+| Display | Mount | Placement and intended approach |
+| --- | --- | --- |
+| J01 | (361, 277) | Beside stall 4, facing visitors walking in from Kauppakatu. |
+| J03 | (457, 375) | By the west side of stall 34, facing the aisle from the south. |
+| J04 | (402, 375) | At the east edge of stall 14, facing the central aisle from the south. |
+| J08 | (499, 369) | North edge of the short aisle between stall 34 and the east café split, facing west. |
+| J09 | (620, 278) | West edge of the north opening approach, facing north. |
+| J10 | (726, 443) | South side of the terrace-side approach, facing east. |
+| J11 | (692, 492) | East side of the north approach to the sauna split. |
+| J12 | (900, 458) | South side of the theatre-side approach, facing west. |
+
+Check aisle clearance, mounting permission, and sign sightlines on site before installation. The public map is illustrated and measurements taken from it are not physical distances.
 
 The simulator opens with 12 visitors already waiting in A2. A 55-second warm-up walks them into A2 through Kauppakatu, so all 12 are included in the entry tally. Each waits two minutes from joining the queue. The first finishes waiting 86 seconds into the demo, and the others finish in sequence. Further visitors arrive through Kauppakatu, Raatihuone, and the southeast gate and walk timed routes at an estimated 1.2 m/s. Camera reports arrive every two seconds. The simulator applies each full set together, keeping the market total equal to **entered − left**.
 

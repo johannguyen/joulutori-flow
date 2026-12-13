@@ -13,7 +13,7 @@ const validSnapshot = {
   gate_flow: null,
   opening_queue: null,
   cameras: [{ id: 'west', name: 'West overhead', areas: [0, 1, 4], x: 198, y: 360 }],
-  signs: [{ id: 'central', display_id: 4, name: 'Central junction', x: 414, y: 355, branches: ['←', '→'], branch_labels: [null, null], direction: '→', decision_point: null }],
+  signs: [{ id: 'central', display_id: 4, name: 'Central junction', x: 402, y: 375, branches: ['←', '→'], branch_labels: [null, null], direction: '→', decision_point: [414, 355], arrival_point: [414, 385] }],
 };
 
 class TestSocket extends EventTarget {
@@ -104,4 +104,14 @@ test('closing a stream cancels a queued retry', async () => {
   stream.close();
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(opened, 1);
+});
+
+test('rejects a collapsed junction approach or a display placed on the decision point', () => {
+  const sign = validSnapshot.signs[0];
+  for (const invalid of [
+    { ...sign, arrival_point: sign.decision_point },
+    { ...sign, x: sign.decision_point[0], y: sign.decision_point[1] },
+  ]) {
+    assert.equal(decodeMapSnapshot(JSON.stringify({ ...validSnapshot, signs: [invalid] })), null);
+  }
 });

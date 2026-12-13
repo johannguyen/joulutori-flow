@@ -22,7 +22,8 @@ export interface JunctionSign extends MapMarker {
   branches: [Direction, Direction];
   branch_labels: [string | null, string | null];
   direction: Direction | null;
-  decision_point: [number, number] | null;
+  decision_point: [number, number];
+  arrival_point: [number, number];
 }
 
 export interface OpeningQueue {
@@ -64,6 +65,10 @@ function isDirection(value: unknown): value is Direction {
     || value === '↖' || value === '↗' || value === '↙' || value === '↘';
 }
 
+function isMapPoint(value: unknown): value is [number, number] {
+  return Array.isArray(value) && value.length === 2 && value.every(isNonNegativeInteger);
+}
+
 function isJunctionSign(value: unknown): value is JunctionSign {
   return isObject(value) && isMapMarker(value)
     && isNonNegativeInteger(value.display_id) && value.display_id > 0
@@ -71,8 +76,9 @@ function isJunctionSign(value: unknown): value is JunctionSign {
     && value.branches.every(isDirection) && value.branches[0] !== value.branches[1]
     && Array.isArray(value.branch_labels) && value.branch_labels.length === 2
     && value.branch_labels.every(label => label === null || typeof label === 'string')
-    && (value.decision_point === null || (Array.isArray(value.decision_point)
-      && value.decision_point.length === 2 && value.decision_point.every(isNonNegativeInteger)))
+    && isMapPoint(value.decision_point) && isMapPoint(value.arrival_point)
+    && (value.decision_point[0] !== value.arrival_point[0] || value.decision_point[1] !== value.arrival_point[1])
+    && (value.decision_point[0] !== value.x || value.decision_point[1] !== value.y)
     && (value.direction === null || (isDirection(value.direction) && value.branches.includes(value.direction)));
 }
 
