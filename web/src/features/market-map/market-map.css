@@ -166,3 +166,14 @@
 }
 .map-sign-preview .map-sign-board .plate-arrow { gap: .1em; padding-inline: .05em; }
 .map-sign-preview .map-sign-board .plate-label { font-size: clamp(.55rem, 1.1cqw, .73rem); }
+
+.gate-approach-layer {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.gate-approach-layer polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.gate-approach-halo { stroke: #fff3d4; stroke-width: 7; }
+.gate-approach-path { stroke: #00785a; stroke-width: 3.5; }
+.junction-marker[data-gate-face="true"] { outline: 2px solid #00785a; border-radius: 4px; }
+.gate-approach-control { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; font-size: .79rem; }
+.gate-approach-control select { background: #22372c; color: #f5f4e8; border: 1px solid #596e60; border-radius: 6px; padding: .3rem; }
+.gate-approach-summary { width: 100%; margin: 0; font-size: .84rem; line-height: 1.4; color: #d7e4d7; }

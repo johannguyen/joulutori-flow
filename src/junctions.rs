@@ -39,7 +39,7 @@ const JUNCTIONS: &[Junction] = &[
         name: "Kauppakatu first fork · stall 4",
         position: (367, 289),
         legs: [
-            leg("kauppakatu", (366, 269), (361, 277), 1),
+            leg("kauppakatu", (366, 274), (361, 277), 1),
             leg("kauppakatu-via-1", (367, 325), (373, 312), 1),
             leg("kauppakatu-via-2", (339, 312), (345, 299), 4),
         ],

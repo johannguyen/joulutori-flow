@@ -10,6 +10,8 @@ import type { AreaCounts } from './cameraOccupancy';
 import { AreaCountsLayer, CoverageLayer } from './CoverageLayer';
 import { MAP_WIDTH, mapPoint } from './mapCoordinates';
 import { visitorClipPath } from './visitorBoundary';
+import { GateApproachLayer } from './GateApproachLayer';
+import type { GateApproach } from './GateApproachLayer';
 
 interface CrowdProps {
   counts: AreaCounts | null;
@@ -53,12 +55,13 @@ interface Props {
   peoplePerDot: number;
   connected: boolean;
   showCoverage: boolean;
+  gateApproach?: GateApproach;
   selectedCamera: number | null;
   onCameraSelect: (index: number) => void;
 }
 
 export function VenueMap({
-  signs, cameras, counts, openingQueue, peoplePerDot, connected, showCoverage, selectedCamera, onCameraSelect,
+  signs, cameras, counts, openingQueue, peoplePerDot, connected, showCoverage, gateApproach, selectedCamera, onCameraSelect,
 }: Props) {
   const [selectedSignId, setSelectedSignId] = useState<string | null>(null);
   const selectedSign = signs.find(sign => sign.id === selectedSignId);
@@ -73,6 +76,7 @@ export function VenueMap({
       <CoverageLayer cameras={cameras} selectedCamera={selectedCamera} visible={showCoverage} />
       <CrowdLayer counts={counts} peoplePerDot={peoplePerDot} openingQueue={openingQueue} />
       <AreaCountsLayer cameras={cameras} counts={counts} openingQueue={openingQueue} />
+      {gateApproach && <GateApproachLayer approach={gateApproach} />}
       <div className="equipment">
         {groupSigns(signs).map(([first]) => (
           <span key={first.display_id} className="junction-decision-point" style={mapPoint(...first.decision_point)}
@@ -94,7 +98,7 @@ export function VenueMap({
                 transform: `rotate(${heading}rad)`,
               }} />
               <button type="button" className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}
-                data-directed={connected && direction !== null}
+                data-directed={connected && direction !== null} data-gate-face={gateApproach?.faceId === id}
                 aria-label={label} title={label} aria-pressed={selectedSign?.id === id}
                 onClick={() => setSelectedSignId(selectedSign?.id === id ? null : id)}>
                 <svg className="junction-face" viewBox="-12 -12 24 24" aria-hidden="true"

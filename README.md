@@ -57,6 +57,17 @@ Open **Junction detector and manual controls** to try the geometry fixtures, adj
 
 The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. Gate openings, straight sections, and the fountain loop are excluded from the sign layout. Every traced walking leg is both an entrance and an exit, with one display face on the incoming side. The three faces at each three-arm junction share the decision diamond. Each screen shows the two other legs in the visitor’s frame; it never sends them back down the approach. A green recommendation requires fresh downstream counts for both exits.
 
+### Walking in from the four gates
+
+Use **Walking approach** on the main map to trace an inward route and highlight the matching sign face when there is one. These lines are interpretations of the illustrated map, not live routing or measured pedestrian trajectories.
+
+| Entrance | Inward walking approach | First mapped display |
+| --- | --- | --- |
+| Kauppakatu, northwest | Southeast between stall rows, then bends south beside stall 4. | J01, from the north |
+| North opening | South from the gap near stall 55 into the northern aisle. | J09, from the north; not simulated |
+| Raatihuone, southwest | North-northeast into the open fountain forecourt, where routes fan out. | No single first signed fork established |
+| Theatre / stage, southeast | Northwest toward the stage, then east toward the inner theatre aisle, skirting the fountain to its west. | J12, from the west, on this traced approach |
+
 ### Proposed display locations
 
 Coordinates use the 1050 × 668 reference map, with the origin at top left. Mounts are to the side of the incoming aisle before the turn. These are schematic placements, not installed signs.
