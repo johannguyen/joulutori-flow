@@ -84,6 +84,7 @@ Coordinates use the 1050 × 668 reference map, with the origin at top left. Moun
 | J11 · Sauna | North (692, 492), west (658, 520), east (704, 508) |
 | J12 · Theatre | West (900, 458), north (926, 427), east (939, 444) |
 | J13 · Raatihuone entrance | Southwest (192, 494), one face only |
+| J14 · Stall 47 fork | South (524, 337), one face only |
 
 J02 points ahead toward the stall 4 road and lists the two right turns at stalls 14 and 34 separately. The south-facing J04 board points left toward stalls 4 and 9 or right toward stall 34. From the south at J08, the screen shows the right aisle, left toward stall 14, farther left toward stall 9, or slightly ahead-left toward stall 4.
 

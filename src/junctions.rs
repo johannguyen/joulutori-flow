@@ -193,6 +193,15 @@ const WAYFINDING_SIGNS: &[WayfindingSign] = &[
         decision: (191, 481),
         routes: &[("←", "Fountain side"), ("→", "Stall 24 side")],
     },
+    WayfindingSign {
+        display_id: 14,
+        id: "stall-47-fork",
+        name: "Stall 47 fork",
+        arrival: (531, 348),
+        mount: (524, 337),
+        decision: (533, 322),
+        routes: &[("←", "Turn left"), ("→", "Turn right")],
+    },
 ];
 
 impl WayfindingSign {
@@ -357,7 +366,7 @@ mod tests {
         }
         for sign in plates
             .iter()
-            .filter(|sign| [1, 2, 13].contains(&sign.display_id))
+            .filter(|sign| [1, 2, 13, 14].contains(&sign.display_id))
         {
             assert!(ids.insert(sign.id));
             assert!(mounts.insert((sign.x, sign.y)));
@@ -393,6 +402,11 @@ mod tests {
                 "donut-east-via-2",
                 &["→", "←", "←", "↖"][..],
                 &["Right aisle", "Stall 14", "Far left: stall 9", "Stall 4"][..],
+            ),
+            (
+                "stall-47-fork",
+                &["←", "→"][..],
+                &["Turn left", "Turn right"][..],
             ),
         ] {
             let sign = plates
