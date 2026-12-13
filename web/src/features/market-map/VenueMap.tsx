@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { DirectionSign } from '../../shared/DirectionSign';
+import { arrivalSide, groupSigns } from '../../shared/signApproaches';
 import type { Camera, JunctionSign, OpeningQueue } from '../../live-map/protocol';
 import { junctionCode } from '../../shared/junctionCode';
 import { venueMapImage } from '../../shared/venue';
@@ -57,6 +60,8 @@ interface Props {
 export function VenueMap({
   signs, cameras, counts, openingQueue, peoplePerDot, connected, showCoverage, selectedCamera, onCameraSelect,
 }: Props) {
+  const [selectedSignId, setSelectedSignId] = useState<string | null>(null);
+  const selectedSign = signs.find(sign => sign.id === selectedSignId);
   return (
     <figure className="venue" aria-label="Market map with people, cameras, and directions">
       <img src={venueMapImage} width="1800" height="1146" alt="Site map of the 2026 Tampere Christmas Market" />
@@ -69,13 +74,18 @@ export function VenueMap({
       <CrowdLayer counts={counts} peoplePerDot={peoplePerDot} openingQueue={openingQueue} />
       <AreaCountsLayer cameras={cameras} counts={counts} openingQueue={openingQueue} />
       <div className="equipment">
-        {signs.map(({ id, display_id, name, x, y, direction, decision_point, arrival_point }) => {
+        {groupSigns(signs).map(([first]) => (
+          <span key={first.display_id} className="junction-decision-point" style={mapPoint(...first.decision_point)}
+            role="img" aria-label={`${junctionCode(first.display_id)} junction`} title={`${junctionCode(first.display_id)} junction`} />
+        ))}
+        {signs.map(sign => {
+          const { id, display_id, name, x, y, direction, decision_point, arrival_point } = sign;
           const code = junctionCode(display_id);
           const [ax, ay] = arrival_point;
           const dx = decision_point[0] - ax;
           const dy = decision_point[1] - ay;
           const heading = Math.atan2(dy, dx);
-          const label = `${code} · ${name} · open the visitor-facing display`;
+          const label = `${code} · ${name} · from ${arrivalSide(sign)} · preview sign`;
           return (
             <div key={id}>
               <span className="junction-approach-line" aria-hidden="true" style={{
@@ -83,18 +93,16 @@ export function VenueMap({
                 width: `${100 * Math.hypot(dx, dy) / MAP_WIDTH}%`,
                 transform: `rotate(${heading}rad)`,
               }} />
-              <span className="junction-decision-point" style={mapPoint(...decision_point)}
-                role="img" aria-label={`${code} junction`} title={`${code} junction`} />
-              <a className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}
+              <button type="button" className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}
                 data-directed={connected && direction !== null}
-                aria-label={label} title={label} href={`/junction?id=${encodeURIComponent(id)}`}>
+                aria-label={label} title={label} aria-pressed={selectedSign?.id === id}
+                onClick={() => setSelectedSignId(selectedSign?.id === id ? null : id)}>
                 <svg className="junction-face" viewBox="-12 -12 24 24" aria-hidden="true"
                   style={{ transform: `rotate(${heading}rad)` }}>
                   <rect x="-3" y="-8" width="6" height="16" rx="1.5" />
                   <path d="M -10 -3 L -7 0 L -10 3" />
                 </svg>
-                <span className="junction-id" aria-hidden="true">{code}</span>
-              </a>
+              </button>
             </div>
           );
         })}
@@ -114,6 +122,18 @@ export function VenueMap({
           );
         })}
       </div>
+      {selectedSign && (
+        <aside className="map-sign-preview" role="region" aria-label="Visitor-facing sign preview">
+          <div className="map-sign-heading">
+            <strong>{junctionCode(selectedSign.display_id)} · from {arrivalSide(selectedSign)}</strong>
+            <button type="button" aria-label="Close sign preview" onClick={() => setSelectedSignId(null)}>×</button>
+          </div>
+          <DirectionSign className="display-arrow map-sign-board" junctionId={selectedSign.id}
+            name={selectedSign.name} branches={selectedSign.branches} labels={selectedSign.branch_labels}
+            direction={connected ? selectedSign.direction : null} />
+          <a href={`/junction?id=${encodeURIComponent(selectedSign.id)}`}>Open full-screen sign</a>
+        </aside>
+      )}
     </figure>
   );
 }

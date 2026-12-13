@@ -71,21 +71,13 @@
   border: 1px solid #15241d; background: #fff3d4; pointer-events: auto;
 }
 .junction-approach-line { position: absolute; transform-origin: left center; border-top: 1px dashed #34473d; }
-.junction-id {
-  position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
-  padding: 1px 3px; margin-top: 1px; border-radius: 3px;
-  background: #15241d; color: #fff3d4; white-space: nowrap;
-  font: 700 clamp(8px, 1.05cqw, 12px)/1.15 system-ui, sans-serif;
-}
 @container (min-width: 521px) {
-  .junction-marker[data-junction-marker="northwest"] .junction-id {
-    top: auto; bottom: 100%; margin: 0 0 1px;
-  }
   .camera-location[data-camera="2"] .camera-marker { left: auto; right: var(--pin-offset); }
   .camera-location[data-camera="2"] .camera-pin { left: calc(100% + 1px + var(--pin-offset)); }
 }
 .junction-marker {
-  display: grid; place-items: center; width: clamp(16px, 2.5cqw, 28px); aspect-ratio: 1;
+  display: grid; place-items: center; width: clamp(10px, 1.65cqw, 22px); aspect-ratio: 1;
+  border: 0; background: transparent; padding: 0; margin: 0; cursor: pointer;
   pointer-events: auto; text-decoration: none; isolation: isolate;
 }
 .junction-marker:focus-visible { outline: 2px solid #fff4bc; border-radius: 4px; }
@@ -132,10 +124,6 @@
   .venue { border-radius: 7px; }
 }
 @container (max-width: 520px) {
-  .junction-id { top: auto; bottom: 100%; margin: 0 0 1px; }
-  .junction-marker[data-junction-marker="fountain-south"] .junction-id {
-    top: 50%; left: calc(100% + 2px); bottom: auto; margin: 0; transform: translateY(-50%);
-  }
   .camera-marker { top: var(--pin-offset); left: 0; transform: translateX(-50%); }
   .camera-pin { top: calc(-1px - var(--pin-offset)); left: 50%; }
 }
@@ -157,3 +145,24 @@
   width: 100%; margin: -4px 0 0; font-size: .75rem; color: #afc5b7;
 }
 .camera-detail ul { margin: 4px 0 0; padding-left: 1.15rem; }
+
+
+.junction-marker[aria-pressed="true"] { outline: 1px solid #fff4bc; border-radius: 3px; z-index: 1; }
+.map-sign-preview {
+  position: absolute; z-index: 3; top: 3%; right: 3%; width: min(45%, 276px);
+  padding: clamp(5px, 1cqw, 10px); box-sizing: border-box;
+  background: #101914; border: 1px solid #52645a; color: #fff3d4; border-radius: 9px;
+}
+.map-sign-heading { display: flex; justify-content: space-between; align-items: center; gap: .25rem; }
+.map-sign-heading strong, .map-sign-preview > a { font-size: clamp(.62rem, 1.55cqw, .88rem); }
+.map-sign-heading button {
+  margin: 0; padding: 0 .28rem; background: transparent; border: 0; color: inherit;
+  font: inherit; font-size: 1.1rem; cursor: pointer;
+}
+.map-sign-preview .map-sign-board {
+  width: 100%; height: auto; min-height: 0; aspect-ratio: 2.5;
+  margin-block: .2rem; padding: .18rem 0; box-sizing: border-box;
+  border-radius: 6px; font-size: clamp(1.05rem, 3.2cqw, 2.1rem);
+}
+.map-sign-preview .map-sign-board .plate-arrow { gap: .1em; padding-inline: .05em; }
+.map-sign-preview .map-sign-board .plate-label { font-size: clamp(.55rem, 1.1cqw, .73rem); }
