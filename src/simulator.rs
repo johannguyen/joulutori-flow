@@ -117,7 +117,7 @@ const GATES: [GateSchedule; 4] = [
     GateSchedule {
         gate: Gate::Kauppakatu,
         first_arrival: 1,
-        arrival_headway: 4,
+        arrival_headway: 3,
         journeys: [
             Journey {
                 stops: &[
@@ -138,7 +138,7 @@ const GATES: [GateSchedule; 4] = [
     GateSchedule {
         gate: Gate::Raatihuone,
         first_arrival: 4,
-        arrival_headway: 6,
+        arrival_headway: 4,
         journeys: [
             Journey {
                 stops: &[
@@ -158,7 +158,7 @@ const GATES: [GateSchedule; 4] = [
     GateSchedule {
         gate: Gate::Southeast,
         first_arrival: 7,
-        arrival_headway: 5,
+        arrival_headway: 3,
         journeys: [
             Journey {
                 stops: &[
@@ -182,7 +182,7 @@ const GATES: [GateSchedule; 4] = [
     GateSchedule {
         gate: Gate::North,
         first_arrival: 3,
-        arrival_headway: 5,
+        arrival_headway: 3,
         journeys: [
             Journey {
                 stops: &[
@@ -468,9 +468,8 @@ mod tests {
         let mut sim = Simulation::default();
         sim.advance_to(60);
         let arrivals = sim.gate_flow.map(|gate| gate.entered);
-        assert!(arrivals.iter().all(|&arrivals| arrivals >= 9));
-        assert!(arrivals[Gate::Kauppakatu as usize] > arrivals[Gate::Raatihuone as usize]);
-        assert!((46..=50).contains(&arrivals.iter().sum::<u64>()));
+        assert_eq!(arrivals, [20, 15, 18, 19]); // Kauppakatu, Raatihuone, southeast, north
+        assert_eq!(sim.flow().entered, 72);
     }
 
     #[test]
