@@ -3,6 +3,10 @@ import type { Direction, JunctionSign } from '../../live-map/protocol.ts';
 type Point = readonly [number, number];
 type Path = readonly [Point, Point, ...Point[]];
 
+// Both faces use the same open lane north of stall 47. The narrow gap
+// between stalls 45 and 46 is not an onward route.
+const stall47RightAisle: Path = [[533, 322], [555, 320], [577, 308], [613, 309]];
+
 // Hand-traced aisle centerlines on the bundled 1050 × 668 site map, from
 // each decision point to beyond the next turn. These are schematic demo
 // paths, not a survey of installed stands or an emergency routing graph.
@@ -23,7 +27,7 @@ export const walkingPaths: Readonly<Record<string, Readonly<Record<string, Path>
     'Stall 34': [[414, 355], [477, 358], [505, 365], [505, 395]],
   },
   'donut-east-via-2': {
-    'Right aisle': [[516, 378], [529, 385], [541, 389], [561, 385], [575, 385]],
+    'Right aisle': [[516, 378], [520, 354], [526, 334], ...stall47RightAisle],
     'Stall 14': [[516, 378], [483, 368], [413, 368], [405, 384], [405, 403]],
     'Far left: stall 9': [[516, 378], [483, 368], [413, 368], [349, 365], [336, 351]],
     'Stall 4': [[516, 378], [512, 362], [479, 357], [382, 341], [365, 316], [365, 275]],
@@ -42,7 +46,7 @@ export const walkingPaths: Readonly<Record<string, Readonly<Record<string, Path>
   },
   'stall-47-fork': {
     'Turn left': [[533, 322], [525, 324], [519, 346], [508, 362], [487, 365]],
-    'Turn right': [[533, 322], [555, 320], [577, 308], [613, 309]],
+    'Turn right': stall47RightAisle,
   },
 };
 

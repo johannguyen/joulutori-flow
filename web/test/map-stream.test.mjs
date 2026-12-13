@@ -134,7 +134,7 @@ test('three named routes can share a recommended first turn', () => {
 test('allows four explicitly named options but rejects a fifth', () => {
   const sign = {
     ...validSnapshot.signs[0],
-    branches: ['→', '←', '←', '↖'],
+    branches: ['↑', '←', '←', '↖'],
     branch_labels: ['Right aisle', 'Stall 14', 'Far left: stall 9', 'Stall 4'],
     direction: null,
   };

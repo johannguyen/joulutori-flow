@@ -22,7 +22,7 @@
     "kauppakatu": {"arrival":[366,274],"choices":[["Stall 9","→"],["Stall 14","↑→"],["Stall 34","↑→",1]]},
     "fountain-stall-15": {"arrival":[300,385],"choices":[["Stall 4 road","↑"],["Turn at stall 14","→↓"],["Turn at stall 34","→↓→↓"]]},
     "central": {"arrival":[414,385],"choices":[["Stall 4","←↑"],["Stall 9","←"],["Stall 34","→"]]},
-    "donut-east-via-2": {"arrival":[516,414],"choices":[["Right aisle","→"],["Stall 14","←"],["Far left: stall 9","←↑"],["Stall 4","↖"]]},
+    "donut-east-via-2": {"arrival":[516,414],"choices":[["Right aisle","↑→"],["Stall 14","←"],["Far left: stall 9","←↑"],["Stall 4","↖"]]},
     "north-market": {"arrival":[629,269],"choices":[["Right aisle","→"],["Left aisle","←"]]},
     "sauna-via-2": {"arrival":[727,514],"choices":[["Left aisle","←"],["Right aisle","→"]]},
     "raatihuone-entry": {"arrival":[178,497],"choices":[["Fountain side","←"],["Stall 24 side","→"]]},

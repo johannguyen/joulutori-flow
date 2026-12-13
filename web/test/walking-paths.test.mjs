@@ -17,7 +17,16 @@ function inside([x, y], ring) {
 
 // Approximate footprints read from the bundled illustration. The assertions
 // catch any straight-line shortcut through the main northwest obstacles.
+const j08Stalls = [
+  [[531, 395], [556, 388], [561, 403], [566, 411], [562, 415], [538, 420]], // stall 45
+  [[531, 378], [539, 352], [562, 363], [557, 378], [559, 386], [547, 386]], // stall 46
+  [[548, 338], [574, 319], [591, 344], [566, 362], [554, 355], [554, 348]], // stall 47
+  [[592, 313], [624, 315], [623, 343], [590, 343], [587, 330]],             // stall 48
+  [[513, 289], [526, 274], [533, 272], [551, 292], [528, 309]],             // stall 53
+];
+
 const obstacles = [
+  ...j08Stalls,
   [[341, 260], [352, 249], [362, 260], [354, 270]],                 // stall 4
   [[283, 342], [320, 297], [338, 312], [306, 357]],                 // stall 9
   [[338, 379], [395, 379], [395, 404], [338, 404]],                 // stall 14
@@ -25,7 +34,7 @@ const obstacles = [
   [[385, 263], [523, 292], [509, 345], [376, 315]],                 // donut cafe
 ];
 
-test('all eight junctions and 21 named routes stay inside the modeled market and clear the main northwest obstacles', () => {
+test('all eight junctions and 21 named routes stay inside the modeled market and clear the modeled stall footprints', () => {
   const anchors = {
     kauppakatu: [367, 289], 'fountain-stall-15': [316, 366], central: [414, 355],
     'donut-east-via-2': [516, 378], 'north-market': [629, 303],
@@ -49,7 +58,16 @@ test('all eight junctions and 21 named routes stay inside the modeled market and
       const compact = compactWalkingPath(path);
       assert.ok(compact.every(point => point.every(Number.isFinite)));
       assert.ok(compact.every(point => point.every(value => value >= 8.5 && value <= 31.5)));
-      assert.equal(mapRouteArrow(compact, 6).head.split(' ')[1], mapRouteArrow(compact, 6).stem.split(' ').at(-1));
+      for (const [candidate, size] of [[path, 8], [compact, 6]]) {
+        const { stem, head } = mapRouteArrow(candidate, size);
+        const [prev, tip] = parsePoints(stem).slice(-2);
+        const [leftWing, arrowTip, rightWing] = parsePoints(head);
+        assert.deepEqual(arrowTip, tip, `${id}: ${name} ends on its traced aisle`);
+        for (const [x, y] of [leftWing, rightWing]) {
+          assert.ok((tip[0] - x) * (tip[0] - prev[0]) + (tip[1] - y) * (tip[1] - prev[1]) > 0,
+            `${id}: ${name} arrowhead must point forward along the exit`);
+        }
+      }
     }
   }
 });
@@ -143,3 +161,31 @@ for (const [gateId, stops] of Object.entries(journey.gates)) {
     }
   });
 }
+
+function distanceToFootprint([x, y], ring) {
+  if (inside([x, y], ring)) return 0;
+  return Math.min(...ring.map(([ax, ay], index) => {
+    const [bx, by] = ring[(index + 1) % ring.length];
+    const dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+  }));
+}
+
+test('J08 right uses the open aisle north of stall 47 and never the stall 45/46 gap', () => {
+  const path = walkingPaths['donut-east-via-2']['Right aisle'];
+  const sharedAisle = walkingPaths['stall-47-fork']['Turn right'];
+  assert.deepEqual(path.slice(-sharedAisle.length), sharedAisle);
+  const oldShortcut = [551, 387];
+  assert.ok(j08Stalls.some(stall => distanceToFootprint(oldShortcut, stall) < 4));
+  for (let i = 1; i < path.length; i++) {
+    const [ax, ay] = path[i - 1], [bx, by] = path[i];
+    const steps = Math.ceil(Math.hypot(ax - bx, ay - by) * 2);
+    for (let j = 0; j <= steps; j++) {
+      const point = [ax + (bx - ax) * j / steps, ay + (by - ay) * j / steps];
+      assert.ok(obstacles.every(stall => distanceToFootprint(point, stall) >= 4),
+        `J08 route leaves its traced aisle clearance at ${point}`);
+    }
+  }
+  assert.equal(strokeDirections(roadArrow('donut-east-via-2', '↑', 'Right aisle').stem), '↑→');
+});
