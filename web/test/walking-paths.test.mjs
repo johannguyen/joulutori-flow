@@ -34,14 +34,14 @@ const obstacles = [
   [[385, 263], [523, 292], [509, 345], [376, 315]],                 // donut cafe
 ];
 
-test('all eight junctions and 21 named routes stay inside the modeled market and clear the modeled stall footprints', () => {
+test('all eight junctions and 23 named routes stay inside the modeled market and clear the modeled stall footprints', () => {
   const anchors = {
     kauppakatu: [367, 289], 'fountain-stall-15': [316, 366], central: [414, 355],
     'donut-east-via-2': [516, 378], 'north-market': [629, 303],
     'sauna-via-2': [681, 514], 'raatihuone-entry': [191, 481], 'stall-47-fork': [533, 322],
   };
   assert.deepEqual(Object.keys(walkingPaths), Object.keys(anchors));
-  assert.equal(Object.values(walkingPaths).flatMap(Object.keys).length, 21);
+  assert.equal(Object.values(walkingPaths).flatMap(Object.keys).length, 23);
   for (const [id, routes] of Object.entries(walkingPaths)) {
     for (const [name, path] of Object.entries(routes)) {
       assert.deepEqual(path[0], anchors[id], `${id} ${name}`);
@@ -57,7 +57,7 @@ test('all eight junctions and 21 named routes stay inside the modeled market and
       }
       const compact = compactWalkingPath(path);
       assert.ok(compact.every(point => point.every(Number.isFinite)));
-      assert.ok(compact.every(point => point.every(value => value >= 8.5 && value <= 31.5)));
+      assert.ok(compact.every(point => point.every(value => value >= 8.5 - 1e-8 && value <= 31.5 + 1e-8)));
       for (const [candidate, size] of [[path, 8], [compact, 6]]) {
         const { stem, head } = mapRouteArrow(candidate, size);
         const [prev, tip] = parsePoints(stem).slice(-2);
@@ -99,7 +99,7 @@ test('near ties show only the shared mapped segment, and unverified or neutral r
 const journey = JSON.parse(readFileSync(new URL('./fixtures/gate-journeys.json', import.meta.url)));
 const boundary = JSON.parse(readFileSync(new URL('../assets/visitor-boundary.json', import.meta.url)));
 const glyphForVector = new Map([
-  ['0,-1','↑'], ['0,1','↓'], ['-1,0','←'], ['1,0','→'],
+  ['0,-1','↑'], ['0,1','↓'], ['-1,0','←'], ['1,0','→'], ['-1,-1','↖'],
 ]);
 const parsePoints = s => s.split(' ').map(point => point.split(',').map(Number));
 
@@ -174,8 +174,7 @@ function distanceToFootprint([x, y], ring) {
 
 test('J08 right uses the open aisle north of stall 47 and never the stall 45/46 gap', () => {
   const path = walkingPaths['donut-east-via-2']['Right aisle'];
-  const sharedAisle = walkingPaths['stall-47-fork']['Turn right'];
-  assert.deepEqual(path.slice(-sharedAisle.length), sharedAisle);
+  assert.deepEqual(path.slice(-4), [[533, 322], [555, 320], [577, 308], [613, 309]]);
   const oldShortcut = [551, 387];
   assert.ok(j08Stalls.some(stall => distanceToFootprint(oldShortcut, stall) < 4));
   for (let i = 1; i < path.length; i++) {
@@ -188,4 +187,38 @@ test('J08 right uses the open aisle north of stall 47 and never the stall 45/46 
     }
   }
   assert.equal(strokeDirections(roadArrow('donut-east-via-2', '↑', 'Right aisle').stem), '↑→');
+});
+
+test('all eight monitors are visible on the modeled approach and before the decision point', () => {
+  for (const [id, { arrival, mount }] of Object.entries(journey.signs)) {
+    const [decision] = Object.values(walkingPaths[id])[0];
+    const [ax, ay] = arrival;
+    const dx = decision[0] - ax, dy = decision[1] - ay;
+    const len = Math.hypot(dx, dy);
+    const mx = mount[0] - ax, my = mount[1] - ay;
+    const distanceBeforeTurn = len - (dx * mx + dy * my) / len;
+    assert.ok(distanceBeforeTurn >= 6 && distanceBeforeTurn <= len, `${id} monitor must precede turn`);
+    for (const [from, to] of [[arrival, mount], [mount, decision]]) {
+      const [x0, y0] = from, [x1, y1] = to;
+      const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+      for (let i = 0; i <= steps; i++) {
+        const point = [x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps];
+        assert.ok(inside(point, outline), `${id} sightline exits boundary at ${point}`);
+        assert.ok(obstacles.every(stall => !inside(point, stall)), `${id} monitor is occluded at ${point}`);
+      }
+    }
+  }
+});
+
+test('J14 routes only to the four western stalls, never back into the stall ring', () => {
+  const id = 'stall-47-fork';
+  const all = walkingPaths[id];
+  assert.deepEqual(Object.keys(all), ['Stall 34', 'Stall 14', 'Stall 9', 'Stall 4']);
+  for (const path of Object.values(all)) {
+    assert.ok(path.slice(1).every(([x], i) => x <= path[i][0]), 'no eastward turn through stall 47');
+    assert.ok(path.at(-1)[0] < path[0][0]);
+  }
+  assert.equal(new Set(Object.values(all).map(path => JSON.stringify(path.at(-1)))).size, 4);
+  const sign = { id, branches: ['↖', '↖', '↖', '↖'], branch_labels: Object.keys(all) };
+  assert.deepEqual(recommendedWalkingPath(sign, '↖'), [[533, 322], [526, 334]]);
 });

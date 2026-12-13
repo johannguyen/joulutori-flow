@@ -61,8 +61,8 @@ const fn stop(area: Area, metres_to_next: u16, dwell_secs: u16) -> Stop {
         route_zones: match area {
             Northwest => &[RouteZone::Stall9],
             Info => &[RouteZone::Stall4],
-            NorthMarket => &[RouteZone::NorthWest, RouteZone::Stall47Left],
-            Northeast => &[RouteZone::NorthEast, RouteZone::Stall47Right],
+            NorthMarket => &[RouteZone::NorthWest],
+            Northeast => &[RouteZone::NorthEast],
             Fountain => &[RouteZone::FountainSide, RouteZone::Stall24],
             SouthAisle => &[RouteZone::Stall14],
             MarketRing => &[RouteZone::EastAisle, RouteZone::SaunaNorth],
@@ -356,13 +356,14 @@ pub const JUNCTION_TEST_STAGES: usize = 5;
 
 pub fn junction_test_counts(stage: usize) -> RouteCounts {
     let slot = stage % JUNCTION_TEST_STAGES;
+    if slot == JUNCTION_TEST_STAGES - 1 {
+        return RouteCounts::new();
+    }
     ROUTE_LAYOUT
         .iter()
         .map(|&(face, _, routes)| {
             let mut counts = vec![12; routes.len()];
-            if slot < JUNCTION_TEST_STAGES - 1 {
-                counts[slot % routes.len()] = 1;
-            }
+            counts[slot % routes.len()] = 1;
             (face.into(), counts)
         })
         .collect()

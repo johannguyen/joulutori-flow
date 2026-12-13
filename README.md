@@ -55,7 +55,7 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
 
 Open **Junction detector and manual controls** to try the geometry fixtures, adjust the manual sign preview, or place a camera on a custom map.
 
-The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. The overview arrows come from the 21 local aisle centerlines in `web/src/features/market-map/walkingPaths.ts`. The separate kiosk keeps visitor-relative arrows; for example, at J01 the route to stall 14 is right then down on the map but straight then right on the kiosk; the stall 34 kiosk arrow marks one junction to pass before turning right. These paths are based on the illustrated plan, not a field survey. The map and kiosk show only the eight selected incoming faces. Each incoming screen compares its separately measured route counts. If the gap from the lowest count is less than 10% of the larger count, the counts are similar (including exact ties). One clear winner gets its own arrow. Similar best routes get a shared arrow only if they start in the same direction; otherwise the sign remains neutral. Missing or stale route counts also mean neutral.
+The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. The overview arrows come from the 23 local aisle centerlines in `web/src/features/market-map/walkingPaths.ts`. The separate kiosk keeps visitor-relative arrows; for example, at J01 the route to stall 14 is right then down on the map but straight then right on the kiosk; the stall 34 kiosk arrow marks one junction to pass before turning right. These paths are based on the illustrated plan, not a field survey. The map and kiosk show only the eight selected incoming faces. Each incoming screen compares its separately measured route counts. If the gap from the lowest count is less than 10% of the larger count, the counts are similar (including exact ties). One clear winner gets its own arrow. Similar best routes get a shared arrow only if they start in the same direction; otherwise the sign remains neutral. Missing or stale route counts also mean neutral.
 
 ### Walking in from the four gates
 
@@ -81,9 +81,9 @@ Coordinates use the 1050 × 668 reference map, with the origin at top left. Moun
 | J09 · North market | North (620, 278), one face only |
 | J11 · Sauna | East (704, 508), one face only |
 | J13 · Raatihuone entrance | Southwest (192, 494), one face only |
-| J14 · Stall 47 fork | South (524, 337), one face only |
+| J14 · Stall 47 westbound | Northeast (551, 309), before the westbound turn |
 
-J02 points ahead toward the stall 4 road and lists the two right turns at stalls 14 and 34 separately. The south-facing J04 board points left toward stalls 4 and 9 or right toward stall 34. From the south at J08, the right-aisle route continues straight past stall 46 before turning right via the open lane north of stall 47. It does not go through the gap between stalls 45 and 46. Other options are left toward stall 14, farther left toward stall 9, or slightly ahead-left toward stall 4.
+J02 points ahead toward the stall 4 road and lists the two right turns at stalls 14 and 34 separately. The south-facing J04 board points left toward stalls 4 and 9 or right toward stall 34. From the south at J08, the right-aisle route continues straight past stall 46 before turning right via the open lane north of stall 47. It does not go through the gap between stalls 45 and 46. Other options are left toward stall 14, farther left toward stall 9, or slightly ahead-left toward stall 4. J14 faces arrivals from the northeast before the bend near stall 47. It only recommends the westbound corridor toward stalls 34, 14, 9, or 4, never the lane pointing back into the stall ring.
 
 Check aisle clearance, mounting permission, and sign sightlines on site before installation. The public map is illustrated and measurements taken from it are not physical distances.
 
@@ -120,7 +120,7 @@ For route recommendations, an assigned publisher includes an optional `routes` o
 | `north-market` | `central` | Right aisle, left aisle |
 | `sauna-via-2` | `east` | Left aisle, right aisle |
 | `raatihuone-entry` | `west` | Fountain side, stall 24 side |
-| `stall-47-fork` | `central` | Left, right |
+| `stall-47-fork` | `central` | Stall 34, stall 14, stall 9, stall 4 |
 
 For example, `"routes":{"fountain-stall-15":[12,5,1]}` recommends the signed route at stall 34. With `[12,11,10]`, the kiosk shows a plain right arrow and the map highlights only the common first segment. The simulator derives these readings from the visitors in its modeled lane sections. Live mode needs a camera adapter or another authorized publisher with independently calibrated counts; the prototype does not ship with a live camera feed. These publishers are schematic assignments.
 

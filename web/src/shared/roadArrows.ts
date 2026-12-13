@@ -6,6 +6,8 @@ type RouteDrawing = { first: Direction; path: Path; passJunctionAt?: Point };
 
 // Visitor-relative sketches of the next turns, not scale drawings. These are
 // presentation only: the backend heading remains the first move on each route.
+const westAisleTurn: RouteDrawing = { first: '↖', path: [[23, 26], [10, 9], [38, 9]] };
+
 const drawings: Readonly<Record<string, Readonly<Record<string, RouteDrawing>>>> = {
   'fountain-stall-15': {
     'Turn at stall 14': { first: '→', path: [[5, 6], [36, 6], [36, 26]] },
@@ -17,6 +19,11 @@ const drawings: Readonly<Record<string, Readonly<Record<string, RouteDrawing>>>>
   },
   central: {
     'Stall 4': { first: '←', path: [[42, 25], [13, 25], [13, 6]] },
+  },
+  'stall-47-fork': {
+    'Stall 14': westAisleTurn,
+    'Stall 9': westAisleTurn,
+    'Stall 4': westAisleTurn,
   },
   'donut-east-via-2': {
     'Right aisle': { first: '↑', path: [[12, 27], [12, 8], [39, 8]] },

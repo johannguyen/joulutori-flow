@@ -3,9 +3,10 @@ import type { Direction, JunctionSign } from '../../live-map/protocol.ts';
 type Point = readonly [number, number];
 type Path = readonly [Point, Point, ...Point[]];
 
-// Both faces use the same open lane north of stall 47. The narrow gap
-// between stalls 45 and 46 is not an onward route.
-const stall47RightAisle: Path = [[533, 322], [555, 320], [577, 308], [613, 309]];
+// J08 approaches the open lane from the southwest. J14 faces traffic
+// coming the other way and guides it west to the stall aisles.
+const j08OpenNorthAisle: Path = [[533, 322], [555, 320], [577, 308], [613, 309]];
+const j14WestboundExit: Path = [[533, 322], [526, 334], [520, 354]];
 
 // Hand-traced aisle centerlines on the bundled 1050 × 668 site map, from
 // each decision point to beyond the next turn. These are schematic demo
@@ -27,7 +28,7 @@ export const walkingPaths: Readonly<Record<string, Readonly<Record<string, Path>
     'Stall 34': [[414, 355], [477, 358], [505, 365], [505, 395]],
   },
   'donut-east-via-2': {
-    'Right aisle': [[516, 378], [520, 354], [526, 334], ...stall47RightAisle],
+    'Right aisle': [[516, 378], [520, 354], [526, 334], ...j08OpenNorthAisle],
     'Stall 14': [[516, 378], [483, 368], [413, 368], [405, 384], [405, 403]],
     'Far left: stall 9': [[516, 378], [483, 368], [413, 368], [349, 365], [336, 351]],
     'Stall 4': [[516, 378], [512, 362], [479, 357], [382, 341], [365, 316], [365, 275]],
@@ -45,8 +46,10 @@ export const walkingPaths: Readonly<Record<string, Readonly<Record<string, Path>
     'Stall 24 side': [[191, 481], [232, 485], [239, 505], [244, 526]],
   },
   'stall-47-fork': {
-    'Turn left': [[533, 322], [525, 324], [519, 346], [508, 362], [487, 365]],
-    'Turn right': stall47RightAisle,
+    'Stall 34': [...j14WestboundExit, [516, 378], [505, 390], [505, 399]],
+    'Stall 14': [...j14WestboundExit, [483, 367], [413, 368], [405, 384], [405, 403]],
+    'Stall 9': [...j14WestboundExit, [483, 367], [413, 368], [349, 365], [336, 351]],
+    'Stall 4': [...j14WestboundExit, [479, 357], [382, 341], [365, 316], [365, 275]],
   },
 };
 
