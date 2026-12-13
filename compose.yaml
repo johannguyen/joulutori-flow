@@ -12,7 +12,6 @@ services:
       mqtt:
         condition: service_healthy
   dotnet:
-    profiles: [dotnet, compare]
     build:
       context: .
       dockerfile: dotnet/Dockerfile
@@ -27,7 +26,6 @@ services:
       mqtt:
         condition: service_healthy
   compare:
-    profiles: [compare]
     build:
       context: .
       dockerfile: dotnet/Dockerfile

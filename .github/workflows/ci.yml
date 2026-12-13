@@ -31,9 +31,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: docker compose --profile compare up --build -d
+      - run: docker compose up --build -d
       - run: node scripts/backend-parity.mjs
       - if: failure()
-        run: docker compose --profile compare logs
+        run: docker compose logs
       - if: always()
-        run: docker compose --profile compare down -v
+        run: docker compose down -v
