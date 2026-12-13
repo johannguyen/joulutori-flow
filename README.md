@@ -55,7 +55,7 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
 
 Open **Junction detector and manual controls** to try the geometry fixtures, adjust the manual sign preview, or place a camera on a custom map.
 
-The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. The overview arrows come from the 21 local aisle centerlines in `web/src/features/market-map/walkingPaths.ts`. The separate kiosk keeps visitor-relative arrows; for example, at J01 the route to stall 14 is right then down on the map but straight then left on the kiosk. These paths are based on the illustrated plan, not a field survey. The map and kiosk show only the eight selected incoming faces. Each incoming screen compares its separately measured route counts. If the gap from the lowest count is less than 10% of the larger count, the counts are similar (including exact ties). One clear winner gets its own arrow. Similar best routes get a shared arrow only if they start in the same direction; otherwise the sign remains neutral. Missing or stale route counts also mean neutral.
+The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. The overview arrows come from the 21 local aisle centerlines in `web/src/features/market-map/walkingPaths.ts`. The separate kiosk keeps visitor-relative arrows; for example, at J01 the route to stall 14 is right then down on the map but straight then right on the kiosk; the stall 34 kiosk arrow marks one junction to pass before turning right. These paths are based on the illustrated plan, not a field survey. The map and kiosk show only the eight selected incoming faces. Each incoming screen compares its separately measured route counts. If the gap from the lowest count is less than 10% of the larger count, the counts are similar (including exact ties). One clear winner gets its own arrow. Similar best routes get a shared arrow only if they start in the same direction; otherwise the sign remains neutral. Missing or stale route counts also mean neutral.
 
 ### Walking in from the four gates
 
@@ -88,6 +88,12 @@ J02 points ahead toward the stall 4 road and lists the two right turns at stalls
 Check aisle clearance, mounting permission, and sign sightlines on site before installation. The public map is illustrated and measurements taken from it are not physical distances.
 
 The simulator opens with 12 visitors already waiting in A2. A 55-second warm-up walks them into A2 through Kauppakatu, so all 12 are included in the entry tally. Each waits two minutes from joining the queue. The first finishes waiting 86 seconds into the demo, and the others finish in sequence. Further visitors arrive through Kauppakatu, Raatihuone, and the southeast gate and walk timed routes at an estimated 1.2 m/s. Camera reports arrive every two seconds. The simulator applies each full set together, keeping the market total equal to **entered − left**.
+
+**Test all signs** is a separate simulator mode. It cycles all eight signs
+together through their routes, then a neutral frame, and repeats. It uses
+synthetic route counts over the same MQTT path without showing synthetic
+visitors walking. It is not available in live camera mode. The normal crowd
+simulation remains separate; the north gate is covered by route tests.
 
 ## Camera coverage and MQTT
 

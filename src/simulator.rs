@@ -328,6 +328,24 @@ impl Simulation {
     }
 }
 
+// Preview every named branch next to the others, without inventing a crowd.
+pub const JUNCTION_TEST_HOLD_SECS: u64 = 4;
+pub const JUNCTION_TEST_STAGES: usize = 5;
+
+pub fn junction_test_counts(stage: usize) -> RouteCounts {
+    let slot = stage % JUNCTION_TEST_STAGES;
+    ROUTE_LAYOUT
+        .iter()
+        .map(|&(face, _, routes)| {
+            let mut counts = vec![12; routes.len()];
+            if slot < JUNCTION_TEST_STAGES - 1 {
+                counts[slot % routes.len()] = 1;
+            }
+            (face.into(), counts)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

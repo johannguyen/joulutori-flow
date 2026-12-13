@@ -18,6 +18,7 @@ function cameraStatus(stream: MapStreamState) {
   const snapshot = stream.snapshot;
   if (!snapshot) return 'Waiting for map data…';
   if (!snapshot.mqtt_connected) return 'Waiting for the MQTT broker…';
+  if (snapshot.junction_test) return 'Testing all signs · cycling through routes and neutral dots';
   if (snapshot.simulator && !snapshot.running) return 'Ready to run the simulator.';
   if (snapshot.total === null) return 'Waiting for a fresh occupancy report from every camera…';
   return snapshot.simulator ? 'Simulator running' : 'Live';
@@ -67,7 +68,12 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
             {stream.snapshot?.simulator !== false && (
               <button id="run-simulator" type="button" disabled={!live || (!live.running && !live.mqtt_connected)}
                 onClick={() => sendCommand(live?.running ? 'stop' : 'start')}>
-                {live?.running ? 'Stop simulator' : 'Run simulator'}
+                {live?.running ? (live.junction_test ? 'Stop sign test' : 'Stop simulator') : 'Run simulator'}
+              </button>
+            )}
+            {stream.snapshot?.simulator !== false && !live?.running && (
+              <button type="button" disabled={!live?.mqtt_connected} onClick={() => sendCommand('test')}>
+                Test all signs
               </button>
             )}
             <button type="button" aria-controls="coverage" aria-pressed={showCoverage}
