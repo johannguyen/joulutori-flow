@@ -1,0 +1,450 @@
+use crate::{
+    coverage::{minimum_camera_plan, Camera, AREAS},
+    junctions::{signs, SignSnapshot},
+    mqtt::CameraReport,
+    simulator::{GateFlow, OpeningQueue, Simulation, REPORT_INTERVAL_SECS},
+};
+use serde::{Deserialize, Serialize};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::{
+    sync::{mpsc, watch},
+    time::{self, MissedTickBehavior},
+};
+
+const MAX_AGE_MS: u64 = 6_000;
+const MAX_FUTURE_MS: u64 = 2_000;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct MapSnapshot {
+    pub revision: u64,
+    pub simulator: bool,
+    pub running: bool,
+    pub mqtt_connected: bool,
+    pub cameras: Vec<Camera>,
+    pub counts: [Option<u32>; AREAS.len()],
+    pub total: Option<u64>,
+    pub gate_flow: Option<GateFlow>,
+    pub opening_queue: Option<OpeningQueue>,
+    pub signs: Vec<SignSnapshot>,
+}
+
+pub fn preview_frame(frame: u64) -> Option<MapSnapshot> {
+    let seconds = frame.checked_mul(REPORT_INTERVAL_SECS)?;
+    if seconds > 3600 {
+        return None;
+    }
+    let mut simulation = Simulation::opening_demo();
+    simulation.advance_to(seconds);
+    let mut snapshot = Processor::new(true).snapshot(now_ms(), 0);
+    snapshot.running = true;
+    snapshot.counts = simulation.counts().map(Some);
+    snapshot.total = total(&snapshot.counts);
+    snapshot.gate_flow = Some(simulation.flow());
+    snapshot.opening_queue = simulation.opening_queue();
+    snapshot.signs = signs(&snapshot.counts);
+    Some(snapshot)
+}
+
+fn total(counts: &[Option<u32>; AREAS.len()]) -> Option<u64> {
+    counts.iter().map(|count| count.map(u64::from)).sum()
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
+pub enum Input {
+    Control(Command),
+    Broker(bool),
+    Report(String, CameraReport),
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum Command {
+    Start,
+    Stop,
+}
+
+pub struct Processor {
+    cameras: Vec<Camera>,
+    simulator: bool,
+    mqtt_connected: bool,
+    started_at: Option<u64>,
+    readings: [Option<(u64, u32)>; AREAS.len()],
+    pending_frame: Option<PendingFrame>,
+    gate_flow: Option<GateFlow>,
+    opening_queue: Option<OpeningQueue>,
+}
+
+struct PendingFrame {
+    captured_at: u64,
+    counts: [Option<u32>; AREAS.len()],
+    gate_flow: GateFlow,
+    opening_queue: Option<OpeningQueue>,
+}
+
+impl Processor {
+    pub fn new(simulator: bool) -> Self {
+        Self {
+            cameras: minimum_camera_plan(),
+            simulator,
+            mqtt_connected: false,
+            started_at: None,
+            readings: [None; AREAS.len()],
+            pending_frame: None,
+            gate_flow: None,
+            opening_queue: None,
+        }
+    }
+
+    pub fn snapshot(&self, now: u64, revision: u64) -> MapSnapshot {
+        let counts = self.readings.map(|reading| {
+            reading
+                .filter(|(captured_at, _)| now.saturating_sub(*captured_at) <= MAX_AGE_MS)
+                .map(|(_, count)| count)
+        });
+        let running = self.started_at.is_some();
+        let reported_total = total(&counts);
+        MapSnapshot {
+            revision,
+            simulator: self.simulator,
+            running,
+            mqtt_connected: self.mqtt_connected,
+            cameras: self.cameras.clone(),
+            counts,
+            total: if self.simulator && !running {
+                Some(0)
+            } else {
+                reported_total
+            },
+            gate_flow: reported_total.and(self.gate_flow),
+            opening_queue: reported_total.and(self.opening_queue),
+            signs: signs(&counts),
+        }
+    }
+
+    fn accept_report(&mut self, camera_id: &str, report: CameraReport, now: u64) {
+        let captured = report.captured_at_ms;
+        if !self.mqtt_connected
+            || (self.simulator && !self.started_at.is_some_and(|start| captured >= start))
+            || captured < now.saturating_sub(MAX_AGE_MS)
+            || captured > now.saturating_add(MAX_FUTURE_MS)
+        {
+            return;
+        }
+        let Some(camera) = self.cameras.iter().find(|camera| camera.id == camera_id) else {
+            return;
+        };
+        if report.areas.len() != camera.areas.len()
+            || camera
+                .areas
+                .iter()
+                .any(|&area| !report.areas.contains_key(AREAS[area]))
+            || self.readings[camera.areas[0]].is_some_and(|(previous, _)| previous >= captured)
+        {
+            return;
+        }
+        if self.simulator {
+            let Some(frame) = self.pending_frame.as_mut() else {
+                return;
+            };
+            if frame.captured_at != captured {
+                return;
+            }
+            for &area in &camera.areas {
+                frame.counts[area] = Some(report.areas[AREAS[area]]);
+            }
+            if let Some(occupancy) = total(&frame.counts) {
+                // Commit one MQTT batch so an internal transfer cannot
+                // appear as an entry or exit while cameras report separately.
+                if frame.gate_flow.entered.checked_sub(frame.gate_flow.exited) == Some(occupancy) {
+                    self.readings = frame
+                        .counts
+                        .map(|count| count.map(|count| (captured, count)));
+                    self.gate_flow = Some(frame.gate_flow);
+                    self.opening_queue = frame.opening_queue;
+                }
+                self.pending_frame = None;
+            }
+            return;
+        }
+        for &area in &camera.areas {
+            self.readings[area] = Some((captured, report.areas[AREAS[area]]));
+        }
+    }
+
+    fn apply(&mut self, input: Input, now: u64) {
+        match input {
+            Input::Control(Command::Start) if self.simulator && self.started_at.is_none() => {
+                self.started_at = Some(now);
+            }
+            Input::Control(Command::Stop) if self.simulator => {
+                self.started_at = None;
+                self.readings.fill(None);
+                self.pending_frame = None;
+                self.gate_flow = None;
+                self.opening_queue = None;
+            }
+            Input::Broker(connected) => {
+                self.mqtt_connected = connected;
+                if !connected {
+                    self.readings.fill(None);
+                    self.pending_frame = None;
+                    self.gate_flow = None;
+                    self.opening_queue = None;
+                }
+            }
+            Input::Report(camera, report) => self.accept_report(&camera, report, now),
+            Input::Control(_) => {}
+        }
+    }
+
+    pub async fn run(
+        mut self,
+        mut inputs: mpsc::Receiver<Input>,
+        updates: watch::Sender<MapSnapshot>,
+        mut publish: impl FnMut(&Camera, u64, &[u32; AREAS.len()]),
+    ) {
+        let mut simulation = Simulation::default();
+        let mut simulation_clock = time::Instant::now();
+        let mut last_capture = 0;
+        let mut timer = time::interval(Duration::from_secs(REPORT_INTERVAL_SECS));
+        timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
+
+        loop {
+            let time = tokio::select! {
+                input = inputs.recv() => {
+                    let Some(input) = input else { break };
+                    let now = now_ms();
+                    let starting = self.simulator && matches!(input, Input::Control(Command::Start))
+                        && self.started_at.is_none();
+                    let reconnecting = matches!(input, Input::Broker(true)) && !self.mqtt_connected;
+                    self.apply(input, now);
+                    if starting {
+                        simulation = Simulation::opening_demo();
+                        simulation_clock = time::Instant::now();
+                    }
+                    if starting || reconnecting { timer.reset_immediately(); }
+                    now
+                }
+                _ = timer.tick() => {
+                    let now = now_ms();
+                    if self.started_at.is_some() && self.mqtt_connected {
+                        simulation.advance_to(simulation_clock.elapsed().as_secs());
+                        last_capture = now.max(last_capture + 1);
+                        self.pending_frame = Some(PendingFrame {
+                            captured_at: last_capture,
+                            counts: [None; AREAS.len()],
+                            gate_flow: simulation.flow(),
+                            opening_queue: simulation.opening_queue(),
+                        });
+                        let counts = simulation.counts();
+                        for camera in &self.cameras { publish(camera, last_capture, &counts); }
+                    }
+                    now
+                }
+            };
+            updates.send_if_modified(|previous| {
+                let next = self.snapshot(time, previous.revision + 1);
+                if (
+                    next.running,
+                    next.mqtt_connected,
+                    next.counts,
+                    next.gate_flow,
+                    next.opening_queue,
+                ) == (
+                    previous.running,
+                    previous.mqtt_connected,
+                    previous.counts,
+                    previous.gate_flow,
+                    previous.opening_queue,
+                ) {
+                    return false;
+                }
+                *previous = next;
+                true
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opening_queue_diverts_j03_before_visitors_reach_the_turn() {
+        for frame in 0..=30 {
+            let snapshot = preview_frame(frame).unwrap();
+            let queue = snapshot.opening_queue.unwrap();
+            let sign = snapshot
+                .signs
+                .iter()
+                .find(|sign| sign.id == queue.junction_id)
+                .unwrap();
+            assert_eq!(queue.waiting, 12);
+            assert_eq!(sign.direction, Some("→"));
+            assert_eq!(sign.decision_point, Some((461, 355)));
+            assert_eq!((sign.x, sign.y), (457, 375));
+            assert_eq!(sign.branch_labels, [Some("J04"), Some("J08")]);
+            let gate_fork = snapshot
+                .signs
+                .iter()
+                .find(|sign| sign.id == "kauppakatu")
+                .unwrap();
+            assert_eq!(gate_fork.direction, Some("↙"));
+        }
+    }
+
+    fn report(readings: &[(&str, u32)], at: u64) -> CameraReport {
+        CameraReport {
+            captured_at_ms: at,
+            areas: readings
+                .iter()
+                .map(|&(area, count)| (area.into(), count))
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn combines_camera_area_counts_without_double_counting() {
+        let mut processor = Processor::new(true);
+        let now = 10_000;
+        processor.apply(Input::Broker(true), now);
+        processor.apply(Input::Control(Command::Start), now);
+        processor.pending_frame = Some(PendingFrame {
+            captured_at: now,
+            counts: [None; AREAS.len()],
+            gate_flow: GateFlow {
+                entered: 260,
+                exited: 5,
+            },
+            opening_queue: None,
+        });
+        processor.apply(
+            Input::Report(
+                "west".into(),
+                report(&[("northwest", 24), ("info", 56), ("fountain", 32)], now),
+            ),
+            now,
+        );
+        assert_eq!(processor.snapshot(now, 0).total, None);
+        processor.apply(
+            Input::Report(
+                "central".into(),
+                report(
+                    &[
+                        ("north-market", 42),
+                        ("south-aisle", 28),
+                        ("market-ring", 21),
+                    ],
+                    now,
+                ),
+            ),
+            now,
+        );
+        processor.apply(
+            Input::Report(
+                "east".into(),
+                report(&[("northeast", 18), ("stage", 34)], now),
+            ),
+            now,
+        );
+        let snapshot = processor.snapshot(now, 1);
+        assert_eq!(snapshot.total, Some(255));
+        assert_eq!(
+            snapshot.gate_flow,
+            Some(GateFlow {
+                entered: 260,
+                exited: 5
+            })
+        );
+        assert_eq!(
+            snapshot
+                .signs
+                .iter()
+                .find(|sign| sign.id == "donut-west")
+                .unwrap()
+                .direction,
+            Some("→")
+        );
+        assert_eq!(processor.snapshot(now + MAX_AGE_MS + 1, 2).total, None);
+
+        // A transfer across camera zones does not alter the total, even
+        // before the receiving camera's report has reached the broker.
+        processor.pending_frame = Some(PendingFrame {
+            captured_at: now + 1,
+            counts: [None; AREAS.len()],
+            gate_flow: GateFlow {
+                entered: 260,
+                exited: 5,
+            },
+            opening_queue: None,
+        });
+        processor.apply(
+            Input::Report(
+                "west".into(),
+                report(
+                    &[("northwest", 24), ("info", 55), ("fountain", 32)],
+                    now + 1,
+                ),
+            ),
+            now + 1,
+        );
+        assert_eq!(processor.snapshot(now + 1, 2).counts[1], Some(56));
+        assert_eq!(processor.snapshot(now + 1, 2).total, Some(255));
+        processor.apply(
+            Input::Report(
+                "east".into(),
+                report(&[("northwest", 99), ("stage", 99)], now + 1),
+            ),
+            now + 1,
+        );
+        processor.apply(
+            Input::Report(
+                "east".into(),
+                report(&[("northeast", 99), ("stage", 99)], now - 1),
+            ),
+            now + 1,
+        );
+        assert_eq!(processor.snapshot(now + 1, 3).total, Some(255));
+        processor.apply(
+            Input::Report(
+                "central".into(),
+                report(
+                    &[
+                        ("north-market", 43),
+                        ("south-aisle", 28),
+                        ("market-ring", 21),
+                    ],
+                    now + 1,
+                ),
+            ),
+            now + 1,
+        );
+        processor.apply(
+            Input::Report(
+                "east".into(),
+                report(&[("northeast", 18), ("stage", 34)], now + 1),
+            ),
+            now + 1,
+        );
+        let transferred = processor.snapshot(now + 1, 4);
+        assert_eq!(transferred.total, Some(255));
+        assert_eq!(&transferred.counts[1..3], &[Some(55), Some(43)]);
+        processor.apply(Input::Control(Command::Stop), now + 2);
+        processor.apply(
+            Input::Report(
+                "east".into(),
+                report(&[("northeast", 99), ("stage", 99)], now + 2),
+            ),
+            now + 2,
+        );
+        assert_eq!(processor.snapshot(now + 2, 4).counts, [None; 8]);
+        assert_eq!(processor.snapshot(now + 2, 4).gate_flow, None);
+    }
+}

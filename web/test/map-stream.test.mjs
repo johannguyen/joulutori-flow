@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { connectMapStream, mapSocketUrl } from '../src/live-map/mapStream.ts';
+import { decodeMapSnapshot } from '../src/live-map/protocol.ts';
+
+const validSnapshot = {
+  revision: 1,
+  simulator: true,
+  running: true,
+  mqtt_connected: true,
+  counts: [1, null, null, null, null, null, null, null],
+  total: null,
+  gate_flow: null,
+  opening_queue: null,
+  cameras: [{ id: 'west', name: 'West overhead', areas: [0, 1, 4], x: 198, y: 360 }],
+  signs: [{ id: 'central', display_id: 4, name: 'Central junction', x: 414, y: 355, branches: ['←', '→'], branch_labels: [null, null], direction: '→', decision_point: null }],
+};
+
+class TestSocket extends EventTarget {
+  readyState = WebSocket.OPEN;
+  sent = [];
+
+  receive(data) {
+    this.dispatchEvent(new MessageEvent('message', { data }));
+  }
+
+  send(data) {
+    this.sent.push(data);
+  }
+
+  close() {
+    this.readyState = WebSocket.CLOSED;
+    this.dispatchEvent(new Event('close'));
+  }
+}
+
+test('map socket uses the current host and the matching secure protocol', () => {
+  assert.equal(mapSocketUrl('http://127.0.0.1:7878/junction?id=west'), 'ws://127.0.0.1:7878/ws');
+  assert.equal(mapSocketUrl('https://example.test/'), 'wss://example.test/ws');
+});
+
+test('rejects invalid snapshots and preserves nullable counts', () => {
+  assert.deepEqual(decodeMapSnapshot(JSON.stringify(validSnapshot)), validSnapshot);
+  assert.equal(decodeMapSnapshot('broken JSON'), null);
+  assert.equal(decodeMapSnapshot(JSON.stringify(validSnapshot) + ' '.repeat(16_384)), null);
+  assert.equal(decodeMapSnapshot(new Uint8Array()), null);
+  const outOfBounds = { ...validSnapshot, cameras: [{ ...validSnapshot.cameras[0], areas: [8] }] };
+  assert.equal(decodeMapSnapshot(JSON.stringify(outOfBounds)), null);
+  const unknownDirection = { ...validSnapshot, signs: [{ ...validSnapshot.signs[0], direction: 'right' }] };
+  assert.equal(decodeMapSnapshot(JSON.stringify(unknownDirection)), null);
+  const offPlateDirection = { ...validSnapshot, signs: [{ ...validSnapshot.signs[0], direction: '↑' }] };
+  assert.equal(decodeMapSnapshot(JSON.stringify(offPlateDirection)), null);
+});
+
+test('requires a valid snapshot before sending commands and reconnects after an invalid frame', { timeout: 1_000 }, async t => {
+  const states = [];
+  const first = new TestSocket();
+  const second = new TestSocket();
+  const recovered = Promise.withResolvers();
+  let attempts = 0;
+  const stream = connectMapStream('ws://example.test/ws', state => states.push(state), {
+    openSocket() {
+      if (attempts++ === 0) return first;
+      recovered.resolve();
+      return second;
+    },
+    retryDelay: () => 0,
+  });
+  t.after(() => stream.close());
+
+  stream.sendCommand('start');
+  assert.deepEqual(first.sent, []);
+  first.receive(JSON.stringify(validSnapshot));
+  assert.deepEqual(states.at(-1), { status: 'connected', snapshot: validSnapshot });
+  stream.sendCommand('start');
+  assert.deepEqual(first.sent, ['{"type":"start"}']);
+
+  first.receive('bad update');
+  assert.deepEqual(states.at(-1), { status: 'reconnecting', snapshot: validSnapshot });
+  assert.equal(first.readyState, WebSocket.CLOSED);
+  stream.sendCommand('stop');
+  await recovered.promise;
+  assert.deepEqual(second.sent, []);
+
+  // A restarted backend may send a lower revision on the replacement socket.
+  const next = { ...validSnapshot, revision: 0 };
+  second.receive(JSON.stringify(next));
+  assert.deepEqual(states.at(-1), { status: 'connected', snapshot: next });
+  first.receive(JSON.stringify(validSnapshot));
+  assert.strictEqual(states.at(-1).snapshot.revision, 0);
+});
+
+test('closing a stream cancels a queued retry', async () => {
+  let opened = 0;
+  const socket = new TestSocket();
+  const stream = connectMapStream('ws://example.test/ws', () => {}, {
+    openSocket() {
+      opened++;
+      return socket;
+    },
+    retryDelay: () => 0,
+  });
+  socket.close();
+  stream.close();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(opened, 1);
+});

@@ -1,127 +1,14 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Joulutori Flow</title><style>
-:root{color-scheme:dark;font:16px system-ui;background:#10241f;color:#f5f3e8}body{max-width:1060px;margin:2rem auto;padding:0 1rem}h1{font-size:clamp(2rem,7vw,4rem);margin:.3rem 0}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1rem}section{background:#19362d;border-radius:.8rem;padding:1.2rem}button,input,textarea,select{font:inherit;margin:.25rem}button{padding:.35rem .7rem}label{display:block}textarea{width:95%;font-family:monospace}canvas{width:100%;max-width:360px;aspect-ratio:1;background:#10241f}#sign{display:grid;place-items:center;min-height:8rem;background:#f8e6a0;color:#14251f;text-align:center;border-radius:.5rem;font-size:1.6rem;font-weight:700}#sign strong{display:block;font-size:3rem}small{color:#d5e0d4}a{color:#f8e6a0}#map{position:relative;max-width:440px}#map img{display:block;width:100%;cursor:crosshair}#pin{position:absolute;background:#fff2a1;color:#10241f;border-radius:20px;transform:translate(-50%,-50%);pointer-events:none;padding:.25rem}
-</style></head><body>
-<header><p>HACKATHON PROTOTYPE · NOT FOR OPERATIONAL GUIDANCE</p><h1>Joulutori Flow</h1><p>Detect a junction without a map. Test how a visitor sign responds.</p></header>
-<main><section><h2>Junction detector</h2><p>Geometry-only demo. White cells are walkable; dark cells are obstacles.</p>
-<button data-layout="tee">T fixture</button><button data-layout="cross">Four-way fixture</button><button data-layout="straight">Straight fixture</button>
-<canvas id="view" width="360" height="360" aria-label="Synthetic junction mask and detected branches"></canvas>
-<p id="result" aria-live="polite"></p><details><summary>Test another ASCII walkability mask</summary><label>Mask: . walkable, # blocked<textarea id="mask" rows="6"></textarea></label><button id="analyze">Detect</button></details>
-</section>
-<section><h2>Visitor sign</h2><div id="sign" aria-live="polite">Follow venue signs</div><p><small>These simulated counts are not from the market. Approve two routes to the same destination before comparing them.</small></p>
-<div id="routes"></div><label><input id="fresh" type="checkbox" checked>Simulated readings are fresh</label>
-<h2>Admin control</h2>
-<label>Venue map <select id="map-source"><option value="official" selected>Joulutori 2026 (official)</option><option value="custom">Custom map image</option></select></label>
-<div id="upload-controls" hidden><label>Local map image <input id="file" type="file" accept="image/png,image/jpeg,image/webp"></label></div>
-<label>Camera heading (degrees) <input id="heading" type="number" min="0" max="359" value="0"></label>
-<div id="map"><img id="photo" src="/assets/joulutori-2026.webp" alt="Official 2026 Tampere Christmas Market map"><span id="pin" hidden>Camera</span></div>
-<p id="coords" aria-live="polite">Click the map to mark the camera. This does not affect detection.</p>
-<small id="map-credit">Source: <a href="https://joulutori.tampere.fi/uploads/sites/83/2026/11/b163e4c3-joulutori-kartta-aito-saunan-kohtaamispaikka.pdf#page=1" target="_blank" rel="noopener noreferrer">Tampere Christmas Market, official 2026 map (PDF)</a>.</small>
-</section></main>
-<section><h2>Verified city sample</h2><p>Tampere WFS historical pedestrian counts. These describe nearby streets, not congestion inside the market.</p><ul id="counts"></ul></section>
-<script>
-const $=id=>document.getElementById(id);
-let junction=null, version=0, routeVersion=0, imageUrl;
-function heading(dx,dy){return ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8]}
-function neutral(){ $('sign').textContent='Follow venue signs' }
-async function updateSign(){
- const id=++routeVersion;
- if(!junction?.center){neutral();return}
- const counts=[...document.querySelectorAll('.crowd')].map(e=>Number(e.value)||0);
- const flags=[...document.querySelectorAll('.approved')].map(e=>+e.checked);
- try{
- const response=await fetch('/api/route',{method:'POST',body:counts.join(',')+'\n'+flags.join(',')+'\n'+($('fresh').checked?'fresh':'stale')});
- if(!response.ok)throw Error('preview unavailable');
- const {route}=await response.json(); if(id!==routeVersion)return;
- if(route===null){neutral();return}
- const [x,y]=junction.exits[route], [cx,cy]=junction.center;
- const arrow=document.createElement('strong'); arrow.textContent=heading(x-cx,y-cy);
- const text=document.createElement('span');text.append(arrow,'Quieter route');$('sign').replaceChildren(text);
- }catch(e){if(id===routeVersion)neutral()}
-}
-function paint(mask,j){
- const ctx=$('view').getContext('2d'), rows=mask.trim().split(/\r?\n/), sx=360/rows[0].length, sy=360/rows.length;
- ctx.clearRect(0,0,360,360);
- rows.forEach((s,y)=>[...s].forEach((ch,x)=>{ctx.fillStyle=ch==='.'?'#f0f3db':'#10241f';ctx.fillRect(x*sx,y*sy,sx+.3,sy+.3)}));
- if(!j.center)return;
- const [cx,cy]=j.center;ctx.strokeStyle='#e14324';ctx.lineWidth=4;
- for(const [x,y] of j.exits){ctx.beginPath();ctx.moveTo((cx+.5)*sx,(cy+.5)*sy);ctx.lineTo((x+.5)*sx,(y+.5)*sy);ctx.stroke()}
-}
-async function detect(layout){
- const id=++version;
- try{
- const mask=layout?await (await fetch('/api/demo/'+layout)).text():$('mask').value;
- const res=await fetch('/api/detect',{method:'POST',body:mask});
- if(id!==version)return;
- if(!res.ok)throw Error(await res.text());
- const found=await res.json(); if(id!==version)return;
- junction=found;$('mask').value=mask;paint(mask,junction);
- $('result').textContent=junction.center?'Detected: '+junction.type:'Unknown: no supported junction detected.';
- $('routes').replaceChildren();
- junction.exits.forEach(([x,y],i)=>{
- const [cx,cy]=junction.center;
- const row=document.createElement('label');
- row.textContent=heading(x-cx,y-cy)+' Route '+(i+1)+' ';
- const approve=document.createElement('input');approve.type='checkbox';approve.className='approved';approve.setAttribute('aria-label','Approve route '+(i+1));
- const crowd=document.createElement('input');crowd.type='number';crowd.min='0';crowd.value=String(4+i*6);crowd.className='crowd';crowd.setAttribute('aria-label','Simulated count for route '+(i+1));
- row.append(approve,' Approved · ',crowd);$('routes').append(row)
- });await updateSign()
- }catch(e){if(id===version){$('result').textContent=e.message;junction=null;$('routes').replaceChildren();updateSign()}}
-}
-document.querySelectorAll('button[data-layout]').forEach(b=>b.onclick=()=>detect(b.dataset.layout));
-$('analyze').onclick=()=>detect();$('fresh').onchange=updateSign;$('routes').oninput=updateSign;
-const cameraByMap={official:null,custom:null};
-const officialMap='/assets/joulutori-2026.webp';
-function renderCamera(){
- const marker=cameraByMap[$('map-source').value];
- const p=$('pin'); p.hidden=!marker;
- $('heading').value=marker?.heading??0;
- if(marker){p.style.left=marker.x+'%';p.style.top=marker.y+'%';$('coords').textContent='Camera at '+marker.x+'%, '+marker.y+'% · heading '+marker.heading+'°'}
- else $('coords').textContent=$('map').hidden?'Choose a custom map image.':'Click the map to mark the camera. This does not affect detection.';
-}
-function showMap(){
- const isCustom=$('map-source').value==='custom';
- $('upload-controls').hidden=!isCustom;
- $('map-credit').hidden=isCustom;
- const src=isCustom?imageUrl:officialMap;
- $('map').hidden=!src;
- if(src){
-   if($('photo').getAttribute('src')!==src)$('photo').src=src;
-   $('photo').alt=isCustom?'Uploaded venue map':'Official 2026 Tampere Christmas Market map';
- }else $('photo').removeAttribute('src');
- renderCamera();
-}
-$('map-source').onchange=showMap;
-$('file').onchange=e=>{
- const file=e.target.files[0];if(!file)return;
- if(!['image/png','image/jpeg','image/webp'].includes(file.type)){
-   $('coords').textContent='Choose a PNG, JPEG, or WebP map image.';return
- }
- const next=URL.createObjectURL(file);
- const candidate=new Image();
- candidate.onload=()=>{
-   if($('file').files[0]!==file){URL.revokeObjectURL(next);return}
-   if(imageUrl)URL.revokeObjectURL(imageUrl);
-   imageUrl=next;cameraByMap.custom=null;showMap();
- };
- candidate.onerror=()=>{URL.revokeObjectURL(next);if($('file').files[0]===file)$('coords').textContent='Could not open that map image.'};
- candidate.src=next;
-};
-const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
-$('photo').onclick=e=>{
- const b=e.target.getBoundingClientRect();
- if(!b.width||!b.height)return;
- cameraByMap[$('map-source').value]={
-   x:clamp(Math.round((e.clientX-b.left)/b.width*100),0,100),
-   y:clamp(Math.round((e.clientY-b.top)/b.height*100),0,100),
-   heading:clamp(Math.round(Number($('heading').value)||0),0,359)
- };renderCamera();
-};
-$('heading').onchange=()=>{
- const camera=cameraByMap[$('map-source').value];
- if(camera){camera.heading=clamp(Math.round(Number($('heading').value)||0),0,359);renderCamera()}
-};
-showMap();
-fetch('/api/counts').then(r=>r.json()).then(rows=>rows.slice(0,8).forEach(r=>{const li=document.createElement('li');li.textContent=r.site+' · '+r.date+' · '+(r.afternoon_pedestrians??'—')+' pedestrians in afternoon peak hour';$('counts').append(li)})).catch(()=>{$('counts').textContent='Sample unavailable'});
-detect('tee');
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Joulutori Flow</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <noscript>Enable JavaScript to view Joulutori Flow.</noscript>
+</body>
+</html>

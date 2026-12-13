@@ -1,181 +1,265 @@
-//! Loopback HTTP entry point for the browser demo.
-//!
-//! Request handling and asset delivery live here. Geometry and routing rules
-//! live in the library so they can be understood and tested without HTTP.
+//! HTTP and WebSocket entry point for the browser demo.
 
 #![forbid(unsafe_code)]
+mod coverage;
+mod junctions;
+mod mqtt;
+mod processing;
+mod simulator;
+mod visitor_boundary;
+
+use axum::{
+    extract::{
+        ws::{Message, WebSocket},
+        DefaultBodyLimit, Path, State, WebSocketUpgrade,
+    },
+    http::{header, HeaderMap, StatusCode, Uri},
+    response::{Html, IntoResponse, Response},
+    routing::{get, post},
+    Json, Router,
+};
 use joulutori_flow::{demo_mask, route, Kind, Mask};
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use processing::{Command, Input, MapSnapshot, Processor};
+use serde_json::{json, Value};
 use std::time::Duration;
+use tokio::{
+    net::TcpListener,
+    sync::{mpsc, watch},
+};
 
-// Responses share one writer for UTF-8 text and binary map bytes.
-fn reply(
-    stream: &mut TcpStream,
-    status: &str,
-    mime: &str,
-    body: impl AsRef<[u8]>,
-) -> std::io::Result<()> {
-    let body = body.as_ref();
-    write!(stream, "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", body.len())?;
-    stream.write_all(body)
+#[derive(Clone)]
+struct AppState {
+    inputs: mpsc::Sender<Input>,
+    updates: watch::Receiver<MapSnapshot>,
 }
 
-fn handle(stream: &mut TcpStream) -> std::io::Result<()> {
-    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
-    stream.set_write_timeout(Some(Duration::from_secs(2)))?;
-    let mut reader = BufReader::new(&mut *stream);
-    let mut headers = Vec::new();
-    for _ in 0..50 {
-        let start = headers.len();
-        reader.by_ref().take(4097).read_until(b'\n', &mut headers)?;
-        if headers.len() == start {
-            return Ok(());
-        }
-        if headers.len() > 4096 {
-            return reply(
-                stream,
-                "413 Payload Too Large",
-                "text/plain",
-                "Headers too large",
-            );
-        }
-        if &headers[start..] == b"\r\n" {
-            break;
-        }
-    }
-    let Ok(text) = std::str::from_utf8(&headers) else {
-        return Ok(());
-    };
-    let mut lines = text.lines();
-    let mut request = lines.next().unwrap_or("").split_whitespace();
-    let method = request.next().unwrap_or("");
-    let path = request.next().unwrap_or("");
-    let lengths: Vec<_> = lines
-        .filter_map(|s| s.split_once(':'))
-        .filter(|(k, _)| k.eq_ignore_ascii_case("content-length"))
-        .collect();
-    if lengths.len() > 1 {
-        return reply(stream, "400 Bad Request", "text/plain", "Duplicate length");
-    }
-    let size = lengths
-        .first()
-        .and_then(|(_, v)| v.trim().parse::<usize>().ok())
-        .unwrap_or(0);
-    if size > 10000 {
-        return reply(
-            stream,
-            "413 Payload Too Large",
-            "text/plain",
-            "Body too large",
-        );
-    }
-    let mut raw = vec![0; size];
-    reader.read_exact(&mut raw)?;
-    let input = std::str::from_utf8(&raw).unwrap_or("");
-    // The map is embedded at compile time, so it is available offline.
-    if (method, path) == ("GET", "/assets/joulutori-2026.webp") {
-        return reply(
-            stream,
-            "200 OK",
-            "image/webp",
-            include_bytes!("../web/assets/joulutori-2026.webp"),
-        );
-    }
-    // Only the small set of explicit demo routes is served.
-    let (status, mime, body) = match (method, path) {
-        ("GET", "/") => (
-            "200 OK",
-            "text/html; charset=utf-8",
-            include_str!("../web/index.html").to_owned(),
-        ),
-        ("GET", "/api/counts") => (
-            "200 OK",
-            "application/json",
-            include_str!("../data/tampere_counts.json").to_owned(),
-        ),
-        ("GET", "/api/demo/tee") => ("200 OK", "text/plain", demo_mask("tee")),
-        ("GET", "/api/demo/cross") => ("200 OK", "text/plain", demo_mask("cross")),
-        ("GET", "/api/demo/straight") => ("200 OK", "text/plain", demo_mask("straight")),
-        ("POST", "/api/detect") => match Mask::parse(input) {
-            Err(e) => ("400 Bad Request", "text/plain; charset=utf-8", e.to_owned()),
-            Ok(m) => {
-                let body = m.detect().map_or_else(
-                    || r#"{"type":"unknown","exits":[]}"#.to_owned(),
-                    |j| {
-                        let label = match j.kind {
-                            Kind::T => "T",
-                            Kind::ThreeWay => "three-way",
-                            Kind::FourWay => "four-way",
-                        };
-                        let exits = j
-                            .exits
-                            .iter()
-                            .map(|(x, y)| format!("[{x},{y}]"))
-                            .collect::<Vec<_>>()
-                            .join(",");
-                        format!(
-                            r#"{{"type":"{label}","center":[{},{}],"exits":[{exits}]}}"#,
-                            j.center.0, j.center.1
-                        )
-                    },
-                );
-                ("200 OK", "application/json", body)
-            }
-        },
-        ("POST", "/api/route") => {
-            let mut rows = input.lines();
-            let counts = rows
-                .next()
-                .unwrap_or("")
-                .split(',')
-                .map(str::parse::<u32>)
-                .collect::<Result<Vec<_>, _>>();
-            let flags = rows
-                .next()
-                .unwrap_or("")
-                .split(',')
-                .map(|s| match s {
-                    "1" => Ok(true),
-                    "0" => Ok(false),
-                    _ => Err(()),
-                })
-                .collect::<Result<Vec<_>, _>>();
-            let fresh = rows.next() == Some("fresh");
-            let index = counts
-                .ok()
-                .zip(flags.ok())
-                .and_then(|(c, a)| route(&c, &a, fresh));
-            (
-                "200 OK",
-                "application/json",
-                format!(
-                    r#"{{"route":{}}}"#,
-                    index.map_or("null".into(), |i| i.to_string())
-                ),
-            )
-        }
-        _ => ("404 Not Found", "text/plain", "Not found".into()),
-    };
-    reply(stream, status, mime, &body)
+fn app(state: AppState) -> Router {
+    Router::new()
+        .route("/", get(page))
+        .route("/junction", get(page))
+        .route("/junction/", get(page))
+        .route(
+            "/assets/app.js",
+            get(|| bundle("app.js", "text/javascript; charset=utf-8")),
+        )
+        .route(
+            "/assets/app.css",
+            get(|| bundle("app.css", "text/css; charset=utf-8")),
+        )
+        .route("/assets/joulutori-2026.webp", get(map_image))
+        .route("/ws", get(websocket))
+        .route("/api/simulator", get(current_snapshot))
+        .route("/api/simulator/{frame}", get(preview_frame))
+        .route("/api/counts", get(historical_counts))
+        .route("/api/demo/{layout}", get(mask_fixture))
+        .route("/api/detect", post(detect))
+        .route("/api/route", post(manual_route))
+        .layer(DefaultBodyLimit::max(10_000))
+        .with_state(state)
 }
 
-fn main() -> std::io::Result<()> {
-    let port = std::env::var("PORT")
-        .ok()
-        .and_then(|s| s.parse::<u16>().ok())
-        .unwrap_or(7878);
-    let listener = TcpListener::bind(("127.0.0.1", port))?;
-    println!("Joulutori Flow demo: http://{}", listener.local_addr()?);
-    for stream in listener.incoming() {
-        match stream {
-            Ok(mut s) => {
-                if let Err(e) = handle(&mut s) {
-                    eprintln!("Request ended: {e}");
+async fn page() -> Html<&'static str> {
+    Html(include_str!("../web/index.html"))
+}
+
+async fn bundle(file: &str, content_type: &'static str) -> Response {
+    let dist = std::env::var_os("WEB_DIST")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("web/dist"));
+    let path = dist.join(file);
+    match tokio::fs::read(path).await {
+        Ok(bytes) => (
+            [
+                (header::CONTENT_TYPE, content_type),
+                (header::CACHE_CONTROL, "no-cache"),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Build the frontend with npm ci --prefix web and npm run build --prefix web.",
+        )
+            .into_response(),
+    }
+}
+
+async fn map_image() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "image/webp")],
+        include_bytes!("../web/assets/joulutori-2026.webp").as_slice(),
+    )
+}
+
+async fn websocket(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    // Reject cross-origin browser clients before accepting simulator commands.
+    if let Some(origin) = headers.get(header::ORIGIN) {
+        let origin = origin
+            .to_str()
+            .ok()
+            .and_then(|value| value.parse::<Uri>().ok());
+        let host = headers
+            .get(header::HOST)
+            .and_then(|value| value.to_str().ok());
+        if !origin.is_some_and(|uri| {
+            matches!(uri.scheme_str(), Some("http" | "https"))
+                && uri
+                    .authority()
+                    .is_some_and(|authority| Some(authority.as_str()) == host)
+        }) {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+    }
+    upgrade
+        .max_message_size(1024)
+        .max_frame_size(1024)
+        .on_upgrade(move |socket| session(socket, state))
+}
+
+async fn send_snapshot(socket: &mut WebSocket, updates: &mut watch::Receiver<MapSnapshot>) -> bool {
+    let payload =
+        serde_json::to_string(&*updates.borrow_and_update()).expect("map snapshot is serializable");
+    matches!(
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            socket.send(Message::Text(payload.into()))
+        )
+        .await,
+        Ok(Ok(()))
+    )
+}
+
+async fn session(
+    mut socket: WebSocket,
+    AppState {
+        inputs,
+        mut updates,
+    }: AppState,
+) {
+    if !send_snapshot(&mut socket, &mut updates).await {
+        return;
+    }
+    loop {
+        tokio::select! {
+            result = updates.changed() => {
+                if result.is_err() || !send_snapshot(&mut socket, &mut updates).await {
+                    break;
                 }
             }
-            Err(e) => eprintln!("Connection ended: {e}"),
+            message = socket.recv() => match message {
+                Some(Ok(Message::Text(text))) => {
+                    if let Ok(command) = serde_json::from_str::<Command>(&text) {
+                        if inputs.send(Input::Control(command)).await.is_err() {
+                            break;
+                        }
+                    }
+                }
+                Some(Ok(Message::Close(_)) | Err(_)) | None => break,
+                _ => {}
+            }
         }
     }
-    Ok(())
+}
+
+async fn current_snapshot(State(state): State<AppState>) -> Json<MapSnapshot> {
+    Json(state.updates.borrow().clone())
+}
+
+async fn preview_frame(Path(frame): Path<u64>) -> Result<Json<MapSnapshot>, StatusCode> {
+    processing::preview_frame(frame)
+        .map(Json)
+        .ok_or(StatusCode::BAD_REQUEST)
+}
+
+async fn historical_counts() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "application/json")],
+        include_str!("../data/tampere_counts.json"),
+    )
+}
+
+async fn mask_fixture(Path(layout): Path<String>) -> Result<String, StatusCode> {
+    match layout.as_str() {
+        "tee" | "cross" | "straight" => Ok(demo_mask(&layout)),
+        _ => Err(StatusCode::NOT_FOUND),
+    }
+}
+
+async fn detect(input: String) -> Result<Json<Value>, (StatusCode, &'static str)> {
+    let mask = Mask::parse(&input).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+    let Some(junction) = mask.detect() else {
+        return Ok(Json(json!({"type": "unknown", "exits": []})));
+    };
+    let kind = match junction.kind {
+        Kind::T => "T",
+        Kind::ThreeWay => "three-way",
+        Kind::FourWay => "four-way",
+    };
+    Ok(Json(
+        json!({"type": kind, "center": junction.center, "exits": junction.exits}),
+    ))
+}
+
+async fn manual_route(input: String) -> Json<Value> {
+    let mut rows = input.lines();
+    let counts = rows
+        .next()
+        .unwrap_or("")
+        .split(',')
+        .map(str::parse::<u32>)
+        .collect::<Result<Vec<_>, _>>();
+    let flags = rows
+        .next()
+        .unwrap_or("")
+        .split(',')
+        .map(|flag| match flag {
+            "1" => Ok(true),
+            "0" => Ok(false),
+            _ => Err(()),
+        })
+        .collect::<Result<Vec<_>, _>>();
+    let fresh = rows.next() == Some("fresh");
+    let index = counts
+        .ok()
+        .zip(flags.ok())
+        .and_then(|(counts, flags)| route(&counts, &flags, fresh));
+    Json(json!({"route": index}))
+}
+
+#[tokio::main]
+async fn main() -> std::io::Result<()> {
+    let port = std::env::var("PORT")
+        .ok()
+        .and_then(|port| port.parse::<u16>().ok())
+        .unwrap_or(7878);
+    let bind_addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1".into());
+    let listener = TcpListener::bind((bind_addr.as_str(), port)).await?;
+    let simulator = std::env::var("CAMERA_SOURCE").as_deref() != Ok("live");
+    let (inputs, input_rx) = mpsc::channel(32);
+    let processor = Processor::new(simulator);
+    let (snapshot_tx, updates) = watch::channel(processor.snapshot(0, 0));
+    let mqtt = mqtt::connect(
+        mqtt::Config {
+            host: std::env::var("MQTT_HOST").unwrap_or_else(|_| "127.0.0.1".into()),
+            port: std::env::var("MQTT_PORT")
+                .ok()
+                .and_then(|port| port.parse().ok())
+                .unwrap_or(1883),
+            topic_prefix: std::env::var("MQTT_TOPIC_PREFIX")
+                .unwrap_or_else(|_| "joulutori/cameras".into()),
+        },
+        inputs.clone(),
+    );
+    tokio::spawn(
+        processor.run(input_rx, snapshot_tx, move |camera, at, counts| {
+            mqtt.publish(camera, at, counts)
+        }),
+    );
+
+    println!("Joulutori Flow demo: http://{}", listener.local_addr()?);
+    axum::serve(listener, app(AppState { inputs, updates })).await
 }

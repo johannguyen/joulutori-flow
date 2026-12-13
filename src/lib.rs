@@ -89,7 +89,45 @@ impl Mask {
         p
     }
 
-    fn exits(&self, x: usize, y: usize, r: usize) -> Vec<(usize, usize)> {
+    fn enclosed_islands(&self) -> Vec<bool> {
+        let mut visited = vec![false; self.open.len()];
+        let mut islands = vec![false; self.open.len()];
+        for start in 0..self.open.len() {
+            if self.open[start] || visited[start] {
+                continue;
+            }
+            visited[start] = true;
+            let mut queue = VecDeque::from([start]);
+            let mut cells = Vec::new();
+            let (mut min_x, mut max_x, mut min_y, mut max_y) = (self.w, 0, self.h, 0);
+            while let Some(cell) = queue.pop_front() {
+                cells.push(cell);
+                let (x, y) = (cell % self.w, cell / self.w);
+                min_x = min_x.min(x);
+                max_x = max_x.max(x);
+                min_y = min_y.min(y);
+                max_y = max_y.max(y);
+                for ny in y.saturating_sub(1)..=(y + 1).min(self.h - 1) {
+                    for nx in x.saturating_sub(1)..=(x + 1).min(self.w - 1) {
+                        let neighbor = ny * self.w + nx;
+                        if !self.open[neighbor] && !visited[neighbor] {
+                            visited[neighbor] = true;
+                            queue.push_back(neighbor);
+                        }
+                    }
+                }
+            }
+            let enclosed = min_x > 0 && min_y > 0 && max_x + 1 < self.w && max_y + 1 < self.h;
+            if enclosed && cells.len() >= 9 && max_x - min_x >= 2 && max_y - min_y >= 2 {
+                for cell in cells {
+                    islands[cell] = true;
+                }
+            }
+        }
+        islands
+    }
+
+    fn exits(&self, x: usize, y: usize, r: usize, islands: &[bool]) -> Vec<(usize, usize)> {
         let side = 2 * r + 1;
         let (left, top) = (x - r, y - r);
         let mut reached = vec![false; side * side];
@@ -101,6 +139,9 @@ impl Mask {
             for (nx, ny) in [(px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1)] {
                 if nx < left || nx > x + r || ny < top || ny > y + r {
                     continue;
+                }
+                if islands[ny * self.w + nx] {
+                    return Vec::new();
                 }
                 let i = index(nx, ny);
                 if !reached[i] && self.at(nx, ny) {
@@ -135,6 +176,7 @@ impl Mask {
     /// missing or unstable branches; it is not a public-safety system.
     pub fn detect(&self) -> Option<Junction> {
         let r = ((self.w.min(self.h) - 2) / 3).clamp(5, 12);
+        let islands = self.enclosed_islands();
         let mut best: Option<(usize, Junction)> = None;
         for y in r + 1..self.h - r - 1 {
             for x in r + 1..self.w - r - 1 {
@@ -142,11 +184,11 @@ impl Mask {
                     continue;
                 }
                 // An aisle needs to appear at both distances, in the same direction.
-                let inner = self.exits(x, y, r - 2);
+                let inner = self.exits(x, y, r - 2, &islands);
                 if !(3..=4).contains(&inner.len()) {
                     continue;
                 }
-                let exits = self.exits(x, y, r);
+                let exits = self.exits(x, y, r, &islands);
                 if inner.len() != exits.len() {
                     continue;
                 }
@@ -289,6 +331,31 @@ mod tests {
             assert!(Mask::parse(&demo_mask(layout)).unwrap().detect().is_none());
         }
     }
+    #[test]
+    fn rejects_roundabouts_with_feeder_aisles() {
+        for outer in [8_i32, 10, 12] {
+            let mask = (-22_i32..=22)
+                .map(|y| {
+                    (-22_i32..=22)
+                        .map(|x| {
+                            let ring =
+                                ((outer - 4).pow(2)..=outer.pow(2)).contains(&(x * x + y * y));
+                            let feeder = (x.abs() <= 2 && y.abs() > outer - 3)
+                                || (y.abs() <= 2 && x.abs() > outer - 3);
+                            if ring || feeder {
+                                '.'
+                            } else {
+                                '#'
+                            }
+                        })
+                        .collect::<String>()
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            assert!(Mask::parse(&mask).unwrap().detect().is_none());
+        }
+    }
+
     #[test]
     fn validates_shape() {
         assert!(Mask::parse("##\n###").is_err());
