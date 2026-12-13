@@ -70,10 +70,12 @@ interface Props {
   showCoverage: boolean;
   selectedCamera: number | null;
   onCameraSelect: (index: number) => void;
+  previewId: string | null;
+  onPreview: (sign: JunctionSign, trigger: HTMLButtonElement) => void;
 }
 
 export function VenueMap({
-  signs, cameras, counts, openingQueue, entranceCounts, peoplePerDot, connected, total, showCoverage, selectedCamera, onCameraSelect,
+  signs, cameras, counts, openingQueue, entranceCounts, peoplePerDot, connected, total, showCoverage, selectedCamera, onCameraSelect, previewId, onPreview,
 }: Props) {
   return (
     <figure className="venue" aria-label="Market map with people, cameras, and directions">
@@ -103,7 +105,7 @@ export function VenueMap({
           const trace = walkingTraceWithApproach(sign, recommended);
           const destination = sign.recommended_branch == null ? null : sign.branch_labels[sign.recommended_branch];
           const state = path && recommended ? destination ?? directionHeadings[recommended] : 'neutral';
-          const label = `${code} · ${name} · from ${arrivalSide(sign)} · ${state} · open monitor`;
+          const label = `${code} · ${name} · from ${arrivalSide(sign)} · ${state} · preview monitor`;
           return (
             <div key={id}>
               <span className="junction-approach-line" aria-hidden="true" style={{
@@ -111,12 +113,13 @@ export function VenueMap({
                 width: `${100 * Math.hypot(dx, dy) / MAP_WIDTH}%`,
                 transform: `rotate(${heading}rad)`,
               }} />
-              <a className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}
-                href={`/junction?id=${encodeURIComponent(id)}`}
-                data-directed={path !== null}
+              <button type="button" className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}
+                data-directed={path !== null} aria-haspopup="dialog" aria-expanded={previewId === id}
+                aria-controls={previewId === id ? 'monitor-preview' : undefined}
+                onClick={event => onPreview(sign, event.currentTarget)}
                 aria-label={label} title={label}>
                 <MapRouteSign path={path} />
-              </a>
+              </button>
               {trace && <MapRouteTrace path={trace} />}
             </div>
           );

@@ -47,7 +47,7 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
 
 1. Open the [full map](http://127.0.0.1:7878/) and [junction picker](http://127.0.0.1:7878/junction) side by side. Click **Run simulator** on the map.
 2. Follow the Kauppakatu entrance past stall 4 to **J01**. Its square is neutral (a dot) when there is no route recommendation.
-3. Click any square on the map to open that monitor directly, or select an approach in the [junction picker](http://127.0.0.1:7878/junction). The monitor shows only the current recommended arrow, or a dot when no route is recommended.
+3. Click any square on the map to preview its live field monitor without leaving the map. Drag the title to move it, or drag the lower-right corner to resize it. **Open full monitor** opens the dedicated arrow-or-dot screen; the [junction picker](http://127.0.0.1:7878/junction) is still available for standalone displays.
 4. Use the map legend to read camera coverage and counts.
 
    | Map mark | Meaning |
@@ -56,7 +56,7 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
    | Tinted area with a solid outline | The combined footprint assigned to that camera, clipped to the modeled visitor boundary. |
    | Dark green perimeter and green gate marks | The visitor boundary, with solid marks for all four simulation gates. |
    | Dashed border and badge such as `A1 24` | One counting area and the current number of people in it. A dash means the reading is unavailable. |
-   | Square display marker such as `J09` | The arrow follows the traced route in the map’s frame; a dot means neutral. Hover or use keyboard focus to see the aisle trace on the map (including the incoming bend at J01 and J09), or click to open the visitor-facing monitor. If two routes tie, the trace follows their common aisle up to the split without choosing a destination. The separate diamond marks the turn. |
+   | Square display marker such as `J09` | The arrow follows the traced route in the map’s frame; a dot means neutral. Hover or use keyboard focus to see the aisle trace on the map (including the incoming bend at J01 and J09), or click to preview the visitor-facing monitor. If two routes tie, the trace follows their common aisle up to the split without choosing a destination. The separate diamond marks the turn. |
 
 5. Toggle **Camera coverage** to hide the camera tints and their borders while keeping the visitor boundary, gates, camera pins and area counts visible. **Stop simulator** clears the area readings, resets the market total to zero, and returns all signs to neutral.
 
@@ -94,7 +94,11 @@ J02 points ahead toward the stall 4 road and lists the two right turns at stalls
 
 Check aisle clearance, mounting permission, and sign sightlines on site before installation. The public map is illustrated and measurements taken from it are not physical distances.
 
-The simulator starts empty. Visitors enter only through the Kauppakatu, Raatihuone, southeast, or north gate. Shorter and longer gaps between arrivals model small groups; the nominal gate headways are 3, 4, 3, and 3 seconds respectively. The first minute admits 72 visitors across the four gates (20, 15, 18, and 19 respectively). Each visitor first counts in the area inside their gate, with dots drawn near the entrance for the first 10 seconds, then follows a timed itinerary at an estimated 1.2 m/s. A2 only starts filling when visitors reach the café frontage; visitors who stop there build a visible café queue, but never affect route recommendations. Camera reports arrive every two seconds and apply as one frame, keeping the market total equal to **entered − left**. Gate rates, walking distances and dwell times are demo assumptions, not measured market data.
+The simulator starts empty. Visitors enter and leave only through the Kauppakatu, Raatihuone, southeast, or north gates. Staggered gate schedules admit 72 people in the first simulated minute, settling around 75 per simulated minute. Visitors first count in the area inside their entrance, then follow timed walking and browsing itineraries. The café queue forms only after people reach A2, which stays count-only and never affects route recommendations.
+
+**Busy-market demo:** Tampere had [263,337 residents in 2025](https://www.tampere.fi/en/city-and-decision-making/information-on-tampere). On 13 December 2025, the city's Pulse system counted [over 40,000 visits to the market area](https://www.tampere.fi/en/current/2025/12/18/christmas-market-receives-praise-visitors-festive-atmosphere-continues), and the market's [main opening hours](https://joulutori.tampere.fi/en/news/the-opening-of-the-christmas-market-will-be-celebrated-on-saturday-november-29th/) spanned eight hours. That gives an approximate busy-day benchmark of 83 area visits per minute if spread across those hours. The demo uses a nearby rate, not a measured gate rate, capacity estimate, or estimate of unique residents visiting.
+
+The dashboard plays market time at **5× speed**: each two-second report represents ten seconds of gate crossings. After the first visitors have had time to reach an exit, both inputs and outputs typically rise by 10–15 each report. Camera frames still apply atomically, keeping headcount equal to **entered − left**. Live MQTT and sign-test timing are unchanged. `/api/simulator/{frame}` returns the corresponding demo frame (e.g. frame 6 is one simulated minute).
 
 **Test all signs** is a separate simulator mode. It cycles all eight signs
 together through their routes, then a neutral frame, and repeats. It uses

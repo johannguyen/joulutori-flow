@@ -6,6 +6,8 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 
 pub const REPORT_INTERVAL_SECS: u64 = 2;
+// Keep the gate schedule in market time and compress playback for the demo.
+pub const MARKET_SECONDS_PER_REPORT: u64 = 10;
 const WALK_SPEED_DECIMETRES_PER_SECOND: u64 = 12;
 const EXIT_HEADWAY_SECS: u64 = 2;
 // The first 12 m of each journey is the approach just inside its gate.

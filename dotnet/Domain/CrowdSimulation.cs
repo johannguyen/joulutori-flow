@@ -3,6 +3,7 @@ namespace JoulutoriFlow;
 public sealed class CrowdSimulation
 {
     public const int TickSeconds = 2;
+    public const int MarketSecondsPerReport = 10;
     private const int EntranceSeconds = 10;
     private const int ExitHeadway = 2;
     private static readonly int[] ArrivalOffsets = [-2, 1, -1, 2];

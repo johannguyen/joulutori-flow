@@ -35,6 +35,25 @@ for (const frame of frames) {
   const path = `/api/simulator/${frame}`;
   assert.deepEqual(await json(dotnet, path), await json(rust, path), `preview frame ${frame}`);
 }
+for (const base of [rust, dotnet]) {
+  const opening = await json(base, '/api/simulator/0');
+  const arrivals = await json(base, '/api/simulator/1');
+  assert.equal(opening.total, 0);
+  assert.equal(arrivals.gate_flow.entered, 11);
+  assert.equal(arrivals.gate_flow.exited, 0);
+  assert.deepEqual(arrivals.counts, arrivals.entrance_counts);
+  let prior = await json(base, '/api/simulator/15');
+  for (let frame = 16; frame <= 60; frame++) {
+    const current = await json(base, `/api/simulator/${frame}`);
+    const entered = current.gate_flow.entered - prior.gate_flow.entered;
+    const exited = current.gate_flow.exited - prior.gate_flow.exited;
+    assert.ok(entered >= 10 && entered <= 15, `frame ${frame}: ${entered} arrivals`);
+    assert.ok(exited >= 10 && exited <= 15, `frame ${frame}: ${exited} departures`);
+    assert.equal(current.total, current.gate_flow.entered - current.gate_flow.exited);
+    assert.equal(current.total, current.counts.reduce((sum, count) => sum + count, 0));
+    prior = current;
+  }
+}
 for (const path of ['/api/simulator/1801', '/api/simulator/-1', '/api/demo/nope']) {
   assert.equal((await request(dotnet, path)).status, (await request(rust, path)).status);
 }
@@ -67,7 +86,7 @@ try {
   const tested = await until(() => states[1]?.junction_test && states[1]?.signs.some(sign => sign.route_counts) && states[1]);
   assert.equal(tested.total, 0);
   assert.equal(states[0].junction_test, false);
-  assert.ok(await until(() => states[0]?.total > 0));
+  await until(() => states[0]?.gate_flow?.entered >= 11);
   command(0, 'stop');
   await until(() => states[0]?.running === false);
   assert.equal(states[1].junction_test, true);
@@ -75,7 +94,7 @@ try {
   await until(() => states[1]?.running === false);
   command(1, 'start');
   await until(() => states[1]?.running && states[1].total === 0);
-  await until(() => states[1]?.total > 0);
+  await until(() => states[1]?.gate_flow?.entered >= 11);
   assert.equal(states[0].running, false);
 } finally {
   for (const socket of sockets) {
