@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import type { MapStreamState } from '../../live-map/mapStream';
 import { DirectionSign } from '../../shared/DirectionSign';
 import { junctionCode } from '../../shared/junctionCode';
+import { arrivalSide, groupSigns } from '../../shared/signApproaches';
 import './junction-display.css';
 
 export function JunctionDisplayPage({ stream }: { stream: MapStreamState }) {
@@ -39,7 +40,7 @@ export function JunctionDisplayPage({ stream }: { stream: MapStreamState }) {
   if (sign || (confirmed && !stream.snapshot)) {
     return (
       <main className="junction-display" data-revision={connected ? stream.snapshot.revision : undefined}>
-        <p className="display-location">{sign ? `${junctionCode(sign.display_id)} · ${sign.name}` : 'Waiting for junction data'}</p>
+        <p className="display-location">{sign ? `${junctionCode(sign.display_id)} · ${sign.name} · from ${arrivalSide(sign)}` : 'Waiting for junction data'}</p>
         <DirectionSign className="display-arrow" junctionId={confirmed} name={sign?.name}
           branches={sign?.branches ?? []} labels={sign?.branch_labels ?? []}
           direction={connected ? sign?.direction ?? null : null} />
@@ -52,12 +53,14 @@ export function JunctionDisplayPage({ stream }: { stream: MapStreamState }) {
       <p className="market-label">Joulutori Flow</p>
       <h1>Junction display</h1>
       <form onSubmit={confirm}>
-        <label htmlFor="junction-select">Junction</label>
+        <label htmlFor="junction-select">Junction approach</label>
         <select id="junction-select" value={validSelection ? selection : ''} disabled={!connected}
           onChange={event => setSelection(event.target.value)} required>
-          <option value="">Select a junction</option>
-          {signs.map(({ id, display_id, name }) => (
-            <option key={id} value={id}>{junctionCode(display_id)} · {name}</option>
+          <option value="">Select a junction approach</option>
+          {groupSigns(signs).map(group => (
+            <optgroup key={group[0].display_id} label={`${junctionCode(group[0].display_id)} · ${group[0].name}`}>
+              {group.map(face => <option key={face.id} value={face.id}>From {arrivalSide(face)}</option>)}
+            </optgroup>
           ))}
         </select>
         <button type="submit" disabled={!canConfirm}>Confirm junction</button>

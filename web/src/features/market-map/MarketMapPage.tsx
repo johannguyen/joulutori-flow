@@ -5,6 +5,7 @@ import type { SimulatorCommand } from '../../live-map/protocol';
 import { areas } from './areas';
 import { cameraLabel, cameraTotal, peoplePerMapDot } from './cameraOccupancy';
 import { VenueMap } from './VenueMap';
+import { gateApproaches } from './GateApproachLayer';
 import { junctionCode } from '../../shared/junctionCode';
 import './market-map.css';
 
@@ -26,6 +27,8 @@ function cameraStatus(stream: MapStreamState) {
 
 export function MarketMapPage({ stream, sendCommand }: Props) {
   const [showCoverage, setShowCoverage] = useState(true);
+  const [selectedGate, setSelectedGate] = useState('');
+  const gateApproach = gateApproaches.find(gate => gate.id === selectedGate);
   const [selectedCamera, setSelectedCamera] = useState<number | null>(null);
   const live = stream.status === 'connected' ? stream.snapshot : null;
   const cameras = stream.snapshot?.cameras ?? [];
@@ -66,6 +69,7 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
           peoplePerDot={peoplePerDot}
           connected={live !== null}
           showCoverage={showCoverage}
+          gateApproach={gateApproach}
           selectedCamera={selectedCamera}
           onCameraSelect={index => setSelectedCamera(current => current === index ? null : index)}
         />
@@ -81,6 +85,13 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
               onClick={() => setShowCoverage(visible => !visible)}>
               Camera coverage
             </button>
+            <label className="gate-approach-control">
+              Walking approach
+              <select value={selectedGate} onChange={event => setSelectedGate(event.target.value)}>
+                <option value="">Select an entrance</option>
+                {gateApproaches.map(gate => <option key={gate.id} value={gate.id}>{gate.name}</option>)}
+              </select>
+            </label>
             <a href="/junction" target="_blank" rel="noopener">Open junction display</a>
           </div>
           <ul className="map-legend" aria-label="Map legend">
@@ -89,9 +100,12 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
             <li><span className="legend-line legend-line-gate" aria-hidden="true" />Simulation gate</li>
             <li><span className="legend-line" aria-hidden="true" />Camera boundary</li>
             <li><span className="legend-line legend-line-dashed" aria-hidden="true" />Counting area</li>
-            <li><span className="legend-symbol legend-sign" aria-hidden="true">▮</span>Approach-facing display (green when recommending)</li>
+            <li><span className="legend-symbol legend-sign" aria-hidden="true">▮</span>Select a display to preview its arrows</li>
             <li><span className="legend-person" aria-hidden="true" />About {peoplePerDot} people</li>
           </ul>
+          {gateApproach && (
+            <p className="gate-approach-summary"><strong>{gateApproach.name}:</strong> {gateApproach.description}</p>
+          )}
           <p id="simulation-status" role="status">{cameraStatus(stream)}</p>
           {live?.gate_flow && (
             <p className="gate-flow" id="gate-flow">
