@@ -11,6 +11,30 @@ services:
     depends_on:
       mqtt:
         condition: service_healthy
+  dotnet:
+    profiles: [dotnet, compare]
+    build:
+      context: .
+      dockerfile: dotnet/Dockerfile
+    environment:
+      MQTT_HOST: mqtt
+      MQTT_PORT: "1883"
+      MQTT_TOPIC_PREFIX: ${MQTT_TOPIC_PREFIX_DOTNET:-joulutori-dotnet/cameras}
+      CAMERA_SOURCE: ${CAMERA_SOURCE:-simulator}
+    ports:
+      - "127.0.0.1:${DOTNET_WEB_PORT:-7879}:7879"
+    depends_on:
+      mqtt:
+        condition: service_healthy
+  compare:
+    profiles: [compare]
+    build:
+      context: .
+      dockerfile: dotnet/Dockerfile
+      target: comparison
+    ports:
+      - "127.0.0.1:${COMPARE_WEB_PORT:-7880}:8080"
+    depends_on: [app, dotnet]
   mqtt:
     image: eclipse-mosquitto:2
     ports:

@@ -24,3 +24,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build --target frontend .
+  backend-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: docker compose --profile compare up --build -d
+      - run: node scripts/backend-parity.mjs
+      - if: failure()
+        run: docker compose --profile compare logs
+      - if: always()
+        run: docker compose --profile compare down -v

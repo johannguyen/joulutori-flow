@@ -1,3 +1,4 @@
+import { backendPath } from '../shared/backendChoice.ts';
 import { decodeMapSnapshot } from './protocol.ts';
 import type { MapSnapshot, SimulatorCommand } from './protocol.ts';
 
@@ -11,6 +12,7 @@ interface StreamOptions {
   openSocket?: (url: string) => MapSocket;
   retryDelay?: (attempt: number) => number;
   connectTimeout?: number;
+  onConnectionFailure?: () => boolean;
 }
 
 function reconnectDelay(attempt: number) {
@@ -19,18 +21,19 @@ function reconnectDelay(attempt: number) {
 }
 
 export function mapSocketUrl(pageUrl: string) {
-  const url = new URL('/ws', pageUrl);
+  const url = new URL(backendPath('/ws'), pageUrl);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   return url.href;
 }
 
 export function connectMapStream(
-  url: string,
+  url: string | (() => string),
   onStateChange: (state: MapStreamState) => void,
   {
     openSocket = url => new WebSocket(url),
     retryDelay = reconnectDelay,
     connectTimeout = 8_000,
+    onConnectionFailure = () => false,
   }: StreamOptions = {},
 ) {
   let socket: MapSocket | undefined;
@@ -42,6 +45,7 @@ export function connectMapStream(
   let ready = false;
 
   function retry() {
+    if (onConnectionFailure()) snapshot = null;
     onStateChange({ status: 'reconnecting', snapshot });
     retryTimer = setTimeout(connect, retryDelay(attempt++));
   }
@@ -58,7 +62,7 @@ export function connectMapStream(
   function connect() {
     let current: MapSocket;
     try {
-      current = openSocket(url);
+      current = openSocket(typeof url === 'string' ? url : url());
     } catch {
       retry();
       return;
