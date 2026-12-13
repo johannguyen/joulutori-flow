@@ -142,3 +142,24 @@ test('allows four explicitly named options but rejects a fifth', () => {
   assert.deepEqual(decode(sign).signs, [sign]);
   assert.equal(decode({ ...sign, branches: [...sign.branches, '↑'], branch_labels: [...sign.branch_labels, 'Extra'] }), null);
 });
+
+test('validates independent route readings and the exact recommended branch', () => {
+  const sign = {
+    ...validSnapshot.signs[0],
+    id: 'fountain-stall-15',
+    branches: ['↑', '→', '→'],
+    branch_labels: ['Stall 4 road', 'Turn at stall 14', 'Turn at stall 34'],
+    direction: '→',
+    recommended_branch: 2,
+    route_counts: [12, 5, 1],
+  };
+  const decode = item => decodeMapSnapshot(JSON.stringify({ ...validSnapshot, signs: [item] }));
+  assert.deepEqual(decode(sign).signs, [sign]);
+  for (const bad of [
+    { ...sign, recommended_branch: 0 },
+    { ...sign, recommended_branch: 3 },
+    { ...sign, direction: null },
+    { ...sign, route_counts: [12, 1] },
+    { ...sign, route_counts: [12, -1, 1] },
+  ]) assert.equal(decode(bad), null);
+});

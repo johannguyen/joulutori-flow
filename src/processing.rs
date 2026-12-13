@@ -1,11 +1,14 @@
 use crate::{
     coverage::{minimum_camera_plan, Camera, AREAS},
-    junctions::{signs, SignSnapshot},
+    junctions::{route_layout, signs, RouteCounts, SignSnapshot},
     mqtt::CameraReport,
     simulator::{GateFlow, OpeningQueue, Simulation, REPORT_INTERVAL_SECS},
 };
 use serde::{Deserialize, Serialize};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{
+    collections::BTreeMap,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 use tokio::{
     sync::{mpsc, watch},
     time::{self, MissedTickBehavior},
@@ -41,7 +44,7 @@ pub fn preview_frame(frame: u64) -> Option<MapSnapshot> {
     snapshot.total = total(&snapshot.counts);
     snapshot.gate_flow = Some(simulation.flow());
     snapshot.opening_queue = simulation.opening_queue();
-    snapshot.signs = signs(&snapshot.counts, true);
+    snapshot.signs = signs(&simulation.route_counts());
     Some(snapshot)
 }
 
@@ -75,6 +78,7 @@ pub struct Processor {
     mqtt_connected: bool,
     started_at: Option<u64>,
     readings: [Option<(u64, u32)>; AREAS.len()],
+    route_readings: BTreeMap<String, (u64, Vec<u32>)>,
     pending_frame: Option<PendingFrame>,
     gate_flow: Option<GateFlow>,
     opening_queue: Option<OpeningQueue>,
@@ -83,6 +87,7 @@ pub struct Processor {
 struct PendingFrame {
     captured_at: u64,
     counts: [Option<u32>; AREAS.len()],
+    routes: RouteCounts,
     gate_flow: GateFlow,
     opening_queue: Option<OpeningQueue>,
 }
@@ -95,6 +100,7 @@ impl Processor {
             mqtt_connected: false,
             started_at: None,
             readings: [None; AREAS.len()],
+            route_readings: BTreeMap::new(),
             pending_frame: None,
             gate_flow: None,
             opening_queue: None,
@@ -109,6 +115,12 @@ impl Processor {
         });
         let running = self.started_at.is_some();
         let reported_total = total(&counts);
+        let routes = self
+            .route_readings
+            .iter()
+            .filter(|(_, (captured, _))| now.saturating_sub(*captured) <= MAX_AGE_MS)
+            .map(|(id, (_, counts))| (id.clone(), counts.clone()))
+            .collect();
         MapSnapshot {
             revision,
             simulator: self.simulator,
@@ -123,7 +135,7 @@ impl Processor {
             },
             gate_flow: reported_total.and(self.gate_flow),
             opening_queue: reported_total.and(self.opening_queue),
-            signs: signs(&counts, self.simulator && running),
+            signs: signs(&routes),
         }
     }
 
@@ -148,6 +160,10 @@ impl Processor {
         {
             return;
         }
+        let routes = report.routes.into_iter().filter(|(face, counts)| {
+            route_layout(face)
+                .is_some_and(|(source, length)| source == camera_id && length == counts.len())
+        });
         if self.simulator {
             let Some(frame) = self.pending_frame.as_mut() else {
                 return;
@@ -158,6 +174,7 @@ impl Processor {
             for &area in &camera.areas {
                 frame.counts[area] = Some(report.areas[AREAS[area]]);
             }
+            frame.routes.extend(routes);
             if let Some(occupancy) = total(&frame.counts) {
                 // Commit one MQTT batch so an internal transfer cannot
                 // appear as an entry or exit while cameras report separately.
@@ -165,6 +182,10 @@ impl Processor {
                     self.readings = frame
                         .counts
                         .map(|count| count.map(|count| (captured, count)));
+                    self.route_readings = std::mem::take(&mut frame.routes)
+                        .into_iter()
+                        .map(|(id, counts)| (id, (captured, counts)))
+                        .collect();
                     self.gate_flow = Some(frame.gate_flow);
                     self.opening_queue = frame.opening_queue;
                 }
@@ -175,6 +196,11 @@ impl Processor {
         for &area in &camera.areas {
             self.readings[area] = Some((captured, report.areas[AREAS[area]]));
         }
+        // Missing or incomplete face readings in a newer capture are neutral.
+        self.route_readings
+            .retain(|face, _| route_layout(face).is_some_and(|(source, _)| source != camera_id));
+        self.route_readings
+            .extend(routes.map(|(id, counts)| (id, (captured, counts))));
     }
 
     fn apply(&mut self, input: Input, now: u64) {
@@ -185,6 +211,7 @@ impl Processor {
             Input::Control(Command::Stop) if self.simulator => {
                 self.started_at = None;
                 self.readings.fill(None);
+                self.route_readings.clear();
                 self.pending_frame = None;
                 self.gate_flow = None;
                 self.opening_queue = None;
@@ -193,6 +220,7 @@ impl Processor {
                 self.mqtt_connected = connected;
                 if !connected {
                     self.readings.fill(None);
+                    self.route_readings.clear();
                     self.pending_frame = None;
                     self.gate_flow = None;
                     self.opening_queue = None;
@@ -207,7 +235,7 @@ impl Processor {
         mut self,
         mut inputs: mpsc::Receiver<Input>,
         updates: watch::Sender<MapSnapshot>,
-        mut publish: impl FnMut(&Camera, u64, &[u32; AREAS.len()]),
+        mut publish: impl FnMut(&Camera, u64, &[u32; AREAS.len()], &RouteCounts),
     ) {
         let mut simulation = Simulation::default();
         let mut simulation_clock = time::Instant::now();
@@ -239,11 +267,13 @@ impl Processor {
                         self.pending_frame = Some(PendingFrame {
                             captured_at: last_capture,
                             counts: [None; AREAS.len()],
+                            routes: RouteCounts::new(),
                             gate_flow: simulation.flow(),
                             opening_queue: simulation.opening_queue(),
                         });
                         let counts = simulation.counts();
-                        for camera in &self.cameras { publish(camera, last_capture, &counts); }
+                        let routes = simulation.route_counts();
+                        for camera in &self.cameras { publish(camera, last_capture, &counts, &routes); }
                     }
                     now
                 }
@@ -256,12 +286,14 @@ impl Processor {
                     next.counts,
                     next.gate_flow,
                     next.opening_queue,
+                    &next.signs,
                 ) == (
                     previous.running,
                     previous.mqtt_connected,
                     previous.counts,
                     previous.gate_flow,
                     previous.opening_queue,
+                    &previous.signs,
                 ) {
                     return false;
                 }
@@ -290,7 +322,7 @@ mod tests {
                 .find(|sign| sign.id == "kauppakatu")
                 .unwrap();
             assert_eq!(gate_fork.branches, ["→", "↑", "↑"]);
-            assert_eq!(gate_fork.direction, None);
+            assert_eq!(gate_fork.route_counts.as_ref().unwrap().len(), 3);
         }
     }
 
@@ -317,7 +349,58 @@ mod tests {
                 .iter()
                 .map(|&(area, count)| (area.into(), count))
                 .collect(),
+            routes: RouteCounts::new(),
         }
+    }
+
+    #[test]
+    fn live_j02_uses_only_complete_fresh_route_readings_from_its_assigned_camera() {
+        let now = 100_000;
+        let mut processor = Processor::new(false);
+        processor.apply(Input::Broker(true), now);
+        let read = |processor: &Processor, time| {
+            processor
+                .snapshot(time, 0)
+                .signs
+                .into_iter()
+                .find(|sign| sign.display_id == 2)
+                .unwrap()
+        };
+        let mut wrong = report(
+            &[("north-market", 1), ("south-aisle", 1), ("market-ring", 1)],
+            now,
+        );
+        wrong
+            .routes
+            .insert("fountain-stall-15".into(), vec![12, 5, 1]);
+        processor.apply(Input::Report("central".into(), wrong), now);
+        assert!(read(&processor, now).direction.is_none());
+
+        let mut correct = report(&[("northwest", 1), ("info", 1), ("fountain", 1)], now);
+        correct
+            .routes
+            .insert("fountain-stall-15".into(), vec![12, 5, 1]);
+        processor.apply(Input::Report("west".into(), correct), now);
+        let sign = read(&processor, now);
+        assert_eq!(sign.direction, Some("→"));
+        assert_eq!(sign.recommended_branch, Some(2));
+        assert!(read(&processor, now + MAX_AGE_MS + 1).direction.is_none());
+
+        let mut similar = report(&[("northwest", 1), ("info", 1), ("fountain", 1)], now + 1);
+        similar
+            .routes
+            .insert("fountain-stall-15".into(), vec![12, 11, 10]);
+        processor.apply(Input::Report("west".into(), similar), now + 1);
+        let sign = read(&processor, now + 1);
+        assert_eq!(sign.direction, Some("→"));
+        assert!(sign.recommended_branch.is_none());
+
+        let mut incomplete = report(&[("northwest", 1), ("info", 1), ("fountain", 1)], now + 2);
+        incomplete
+            .routes
+            .insert("fountain-stall-15".into(), vec![12, 5]);
+        processor.apply(Input::Report("west".into(), incomplete), now + 2);
+        assert!(read(&processor, now + 2).direction.is_none());
     }
 
     #[test]
@@ -329,6 +412,7 @@ mod tests {
         processor.pending_frame = Some(PendingFrame {
             captured_at: now,
             counts: [None; AREAS.len()],
+            routes: RouteCounts::new(),
             gate_flow: GateFlow {
                 entered: 260,
                 exited: 5,
@@ -373,15 +457,7 @@ mod tests {
                 exited: 5
             })
         );
-        assert_eq!(
-            snapshot
-                .signs
-                .iter()
-                .find(|sign| sign.id == "north-market")
-                .unwrap()
-                .direction,
-            Some("←")
-        );
+        assert!(snapshot.signs.iter().all(|sign| sign.direction.is_none()));
         assert_eq!(processor.snapshot(now + MAX_AGE_MS + 1, 2).total, None);
 
         // A transfer across camera zones does not alter the total, even
@@ -389,6 +465,7 @@ mod tests {
         processor.pending_frame = Some(PendingFrame {
             captured_at: now + 1,
             counts: [None; AREAS.len()],
+            routes: RouteCounts::new(),
             gate_flow: GateFlow {
                 entered: 260,
                 exited: 5,

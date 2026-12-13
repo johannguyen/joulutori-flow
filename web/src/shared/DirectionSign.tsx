@@ -12,11 +12,12 @@ interface Props {
 }
 
 export function DirectionSign({ sign, direction }: Props) {
-  const branch = direction && sign ? sign.branches.indexOf(direction) : -1;
-  // A shared heading recommends just the first turn, not an unmeasured route.
-  const destination = direction && sign && branch >= 0 && sign.branches.lastIndexOf(direction) === branch
-    ? sign.branch_labels[branch] ?? null
-    : null;
+  const first = direction && sign ? sign.branches.indexOf(direction) : -1;
+  const unique = direction && sign && first >= 0 && sign.branches.lastIndexOf(direction) === first;
+  // A specific route index selects its road-style glyph. A shared heading
+  // intentionally has no destination, even when two routes use the same arrow.
+  const selected = direction && sign ? sign.recommended_branch ?? (unique ? first : -1) : -1;
+  const destination = sign?.branch_labels[selected] ?? null;
   const arrow = sign && direction ? roadArrow(sign.id, direction, destination) : null;
   const description = direction
     ? `Recommended: ${directionHeadings[direction]}${destination ? ` toward ${destination}` : ''}`
