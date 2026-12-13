@@ -108,7 +108,7 @@ const WAYFINDING_SIGNS: &[WayfindingSign] = &[
         mount: (510, 401),
         decision: (516, 378),
         routes: &[
-            ("→", "Right aisle"),
+            ("↑", "Right aisle"),
             ("←", "Stall 14"),
             ("←", "Far left: stall 9"),
             ("↖", "Stall 4"),
@@ -412,7 +412,7 @@ mod tests {
             ),
             (
                 "donut-east-via-2",
-                &["→", "←", "←", "↖"][..],
+                &["↑", "←", "←", "↖"][..],
                 &["Right aisle", "Stall 14", "Far left: stall 9", "Stall 4"][..],
             ),
             (

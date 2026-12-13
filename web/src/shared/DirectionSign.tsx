@@ -19,7 +19,7 @@ export function DirectionSign({ sign, direction }: Props) {
   const selected = direction && sign ? sign.recommended_branch ?? (unique ? first : -1) : -1;
   const destination = sign?.branch_labels[selected] ?? null;
   const arrow = sign && direction ? roadArrow(sign.id, direction, destination) : null;
-  const cue = sign?.id === 'kauppakatu' && direction === '↑' && arrow
+  const cue = direction === '↑' && arrow && (sign?.id === 'kauppakatu' || sign?.id === 'donut-east-via-2')
     ? arrow.crossing ? 'straight ahead, pass one junction, then right' : 'straight ahead, then right'
     : direction ? directionHeadings[direction] : '';
   const description = direction

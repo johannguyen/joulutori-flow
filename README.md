@@ -64,7 +64,7 @@ These entrance paths explain which way each screen faces. They are interpretatio
 | Entrance | Inward walking approach | First mapped display |
 | --- | --- | --- |
 | Kauppakatu, northwest | Southeast between stall rows, then bends south beside stall 4. | J01, from the north |
-| North opening | South from the gap near stall 55 into the northern aisle. | J09, from the north; not simulated |
+| North opening | South from the gap near stall 55 into the northern aisle. | J09, from the north |
 | Raatihuone, southwest | Left toward the fountain side or right toward stall 24. | J13, just inside the gate |
 | Theatre / stage, southeast | Northwest toward the stage, then west through the open space. | J11, from the east |
 
@@ -83,17 +83,17 @@ Coordinates use the 1050 × 668 reference map, with the origin at top left. Moun
 | J13 · Raatihuone entrance | Southwest (192, 494), one face only |
 | J14 · Stall 47 fork | South (524, 337), one face only |
 
-J02 points ahead toward the stall 4 road and lists the two right turns at stalls 14 and 34 separately. The south-facing J04 board points left toward stalls 4 and 9 or right toward stall 34. From the south at J08, the screen shows the right aisle, left toward stall 14, farther left toward stall 9, or slightly ahead-left toward stall 4.
+J02 points ahead toward the stall 4 road and lists the two right turns at stalls 14 and 34 separately. The south-facing J04 board points left toward stalls 4 and 9 or right toward stall 34. From the south at J08, the right-aisle route continues straight past stall 46 before turning right via the open lane north of stall 47. It does not go through the gap between stalls 45 and 46. Other options are left toward stall 14, farther left toward stall 9, or slightly ahead-left toward stall 4.
 
 Check aisle clearance, mounting permission, and sign sightlines on site before installation. The public map is illustrated and measurements taken from it are not physical distances.
 
-The simulator opens with 12 visitors already waiting in A2. A 55-second warm-up walks them into A2 through Kauppakatu, so all 12 are included in the entry tally. Each waits two minutes from joining the queue. The first finishes waiting 86 seconds into the demo, and the others finish in sequence. Further visitors arrive through Kauppakatu, Raatihuone, and the southeast gate and walk timed routes at an estimated 1.2 m/s. Camera reports arrive every two seconds. The simulator applies each full set together, keeping the market total equal to **entered − left**.
+The simulator opens with 12 visitors already waiting in A2. A 55-second warm-up walks them into A2 through Kauppakatu, so all 12 are included in the entry tally. Each waits two minutes from joining the queue. The first finishes waiting 86 seconds into the demo, and the others finish in sequence. After opening, all four gates admit regular visitors: every 4 seconds at Kauppakatu, 6 at Raatihuone, and 5 each at the north and southeast gates. The first minute adds 48 visitors, not counting the opening queue. Visitors walk timed routes at an estimated 1.2 m/s. Camera reports arrive every two seconds. The simulator applies each full set together, keeping the market total equal to **entered − left**.
 
 **Test all signs** is a separate simulator mode. It cycles all eight signs
 together through their routes, then a neutral frame, and repeats. It uses
 synthetic route counts over the same MQTT path without showing synthetic
 visitors walking. It is not available in live camera mode. The normal crowd
-simulation remains separate; the north gate is covered by route tests.
+simulation remains separate.
 
 ## Camera coverage and MQTT
 

@@ -13,6 +13,7 @@ test('road-style arrows start with the listed turn and follow the planned bends'
     ['kauppakatu', 'Stall 14', ['↑', '→']],
     ['kauppakatu', 'Stall 34', ['↑', '→']],
     ['central', 'Stall 4', ['←', '↑']],
+    ['donut-east-via-2', 'Right aisle', ['↑', '→']],
     ['donut-east-via-2', 'Far left: stall 9', ['←', '↑']],
   ]) {
     const drawing = roadArrow(id, sequence[0], label);

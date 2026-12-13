@@ -19,6 +19,7 @@ const drawings: Readonly<Record<string, Readonly<Record<string, RouteDrawing>>>>
     'Stall 4': { first: '←', path: [[42, 25], [13, 25], [13, 6]] },
   },
   'donut-east-via-2': {
+    'Right aisle': { first: '↑', path: [[12, 27], [12, 8], [39, 8]] },
     'Far left: stall 9': { first: '←', path: [[42, 25], [9, 25], [9, 6]] },
   },
 };
