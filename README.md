@@ -1,6 +1,6 @@
 # Joulutori Flow
 
-Private Tampere Joulutori hackathon prototype. Cameras report occupancy by counting area over MQTT. Rust processes the reports and sends one WebSocket snapshot to the React market map and junction display. The Rust core also classifies local junction geometry from walkability masks.
+Private Tampere Joulutori hackathon prototype. Cameras report occupancy by counting area over MQTT. The Rust and ASP.NET Core backends each process camera reports and send WebSocket snapshots to the shared React map and junction displays. Both also classify junction geometry from walkability masks.
 
 **New to Rust?** Start with the [beginner walkthrough](docs/rust-walkthrough.md).
 
@@ -10,9 +10,16 @@ Private Tampere Joulutori hackathon prototype. Cameras report occupancy by count
 docker compose up --build -d
 ```
 
-Compose starts the web app and Mosquitto. The host ports default to `7878` for the app and `1884` for MQTT. Set `WEB_PORT` or `MQTT_HOST_PORT` before starting Compose to change them.
+Compose starts both backends, the failover frontend, and Mosquitto. No profile flag is needed.
 
-When finished, stop both services.
+| Open | What it connects to | Port override |
+| --- | --- | --- |
+| [localhost:7880](http://localhost:7880) | Either backend, with automatic failover | `COMPARE_WEB_PORT` |
+| [localhost:7878](http://localhost:7878) | Rust directly | `WEB_PORT` |
+| [localhost:7879](http://localhost:7879) | .NET directly | `DOTNET_WEB_PORT` |
+| MQTT at `localhost:1884` | Shared broker with separate topics for each backend | `MQTT_HOST_PORT` |
+
+When finished, stop the stack.
 
 ```sh
 docker compose down
@@ -161,18 +168,12 @@ cargo test --locked
 
 ## ASP.NET Core 10 backend and comparison mode
 
-Rust remains the default: `docker compose up --build` serves it at <http://localhost:7878>.
-To run the independent .NET backend, use `docker compose up --build dotnet` and open
-<http://localhost:7879>. It serves the same React build and API, including MQTT
-camera input, gate simulation, sign testing, junction detection, and the sign WebSocket.
+Both backends serve the same React build and API, including MQTT camera input,
+gate simulation, sign testing, junction detection, and the sign WebSocket. To
+start just one backend and the broker, target `app` (Rust) or `dotnet` (.NET),
+for example `docker compose up --build dotnet`.
 
-To run both and let the frontend choose, use:
-
-```bash
-docker compose --profile compare up --build
-```
-
-Open <http://localhost:7880>. The frontend picks Rust or .NET at random for the
+For automatic selection, open <http://localhost:7880> after a plain `docker compose up --build`. The frontend picks Rust or .NET at random for the
 tab, then uses that backend for the WebSocket and API calls. When that WebSocket
 fails, it tries the other backend, discarding the old snapshot. If neither
 is reachable, it retries with backoff. Failover does not move or restart the other
