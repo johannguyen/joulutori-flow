@@ -5,7 +5,7 @@ import { junctionCode } from '../../shared/junctionCode';
 import { venueMapImage } from '../../shared/venue';
 import { areas } from './areas';
 import { MapRouteSign, MapRouteTrace } from './MapRouteSign';
-import { recommendedWalkingPath } from './walkingPaths';
+import { recommendedWalkingPath, walkingTraceWithApproach } from './walkingPaths';
 import { cameraLabel, cameraTotal } from './cameraOccupancy';
 import type { AreaCounts } from './cameraOccupancy';
 import { AreaCountsLayer, CoverageLayer } from './CoverageLayer';
@@ -24,9 +24,10 @@ function CrowdLayer({ counts, peoplePerDot, openingQueue }: CrowdProps) {
       {counts?.map((count, area) => {
         if (count === null || count === 0) return null;
         const { aisles, queueAisle } = areas[area];
-        const dots = Math.ceil(count / peoplePerDot);
+        const waiting = queueAisle && openingQueue?.area === area ? openingQueue.waiting : 0;
+        const dots = Math.ceil((aisles.length ? count : Math.min(count, waiting)) / peoplePerDot);
         const queuedDots = queueAisle && openingQueue?.area === area
-          ? Math.min(dots, Math.ceil(openingQueue.waiting / peoplePerDot)) : 0;
+          ? Math.min(dots, Math.ceil(waiting / peoplePerDot)) : 0;
         return Array.from({ length: dots }, (_, dot) => {
           if (queueAisle && dot < queuedDots) {
             const [[x1, y1], [x2, y2]] = queueAisle;
@@ -86,7 +87,7 @@ export function VenueMap({
           const heading = Math.atan2(dy, dx);
           const recommended = connected ? direction : null;
           const path = recommendedWalkingPath(sign, recommended);
-          const trace = recommendedWalkingPath(sign, recommended, 'trace');
+          const trace = walkingTraceWithApproach(sign, recommended);
           const destination = sign.recommended_branch == null ? null : sign.branch_labels[sign.recommended_branch];
           const state = path && recommended ? destination ?? directionHeadings[recommended] : 'neutral';
           const label = `${code} · ${name} · from ${arrivalSide(sign)} · ${state} · open monitor`;

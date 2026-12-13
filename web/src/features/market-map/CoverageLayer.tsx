@@ -29,7 +29,7 @@ const CoverageBorders = memo(function CoverageBorders({
     }
 
     const visitorPath = polygon(visitorOutline);
-    const paths = areas.map(({ coverage }) => polygon(coverage));
+    const paths = areas.map(({ coverage }) => coverage && polygon(coverage));
     const scratch = document.createElement('canvas');
     const outline = scratch.getContext('2d');
     if (!outline) return;
@@ -56,7 +56,7 @@ const CoverageBorders = memo(function CoverageBorders({
         context.lineWidth = .9 * pixel;
         context.setLineDash([3 * pixel, 3 * pixel]);
         context.strokeStyle = '#283b45b3';
-        for (const path of paths) context.stroke(path);
+        for (const path of paths) if (path) context.stroke(path);
 
         context.resetTransform();
         for (const [index, camera] of cameras.entries()) {
@@ -67,11 +67,17 @@ const CoverageBorders = memo(function CoverageBorders({
           outline.lineJoin = 'round';
           outline.lineWidth = (index === selectedCamera ? 5 : 3.2) * pixel;
           outline.strokeStyle = '#243e44';
-          for (const area of camera.areas) outline.stroke(paths[area]);
+          for (const area of camera.areas) {
+            const path = paths[area];
+            if (path) outline.stroke(path);
+          }
 
           // Leave only the outer edge so the area dividers stay dashed.
           outline.globalCompositeOperation = 'destination-out';
-          for (const area of camera.areas) outline.fill(paths[area]);
+          for (const area of camera.areas) {
+            const path = paths[area];
+            if (path) outline.fill(path);
+          }
 
           context.drawImage(scratch, 0, 0);
         }
@@ -117,6 +123,7 @@ export function CoverageLayer({ cameras, selectedCamera, visible }: CoverageProp
       <div id="coverage" className="coverage-fill" hidden={!visible} style={{ clipPath: visitorClipPath }}>
         {cameras.map((camera, index) => camera.areas.map(area => {
           const { coverage, name } = areas[area];
+          if (!coverage) return null;
           const polygon = coverage.map(([x, y]) => {
             const point = mapPoint(x, y);
             return `${point.left} ${point.top}`;

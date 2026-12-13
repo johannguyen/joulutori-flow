@@ -18,7 +18,7 @@ const j08CafeAisle: Path = [[516, 378], [495, 369], [473, 361], [448, 356], [419
 export const walkingPaths: Readonly<Record<string, Readonly<Record<string, Path>>>> = {
   kauppakatu: {
     'Stall 9': [[367, 289], [357, 291], [349, 297], [348, 309], [343, 326], [331, 344]],
-    'Stall 14': [[367, 289], [375, 289], [375, 369]],
+    'Stall 14': [[367, 289], [375, 289], [375, 357], [375, 369]],
     'Stall 34': [[367, 289], [375, 289], [375, 357], [475, 362], [505, 367], [505, 399]],
   },
   'fountain-stall-15': {
@@ -38,8 +38,8 @@ export const walkingPaths: Readonly<Record<string, Readonly<Record<string, Path>
     'Stall 4': [[516, 378], [512, 362], [479, 357], [382, 341], [365, 316], [365, 275]],
   },
   'north-market': {
-    'Right aisle': [[629, 303], [580, 303]],
-    'Left aisle': [[629, 303], [674, 303]],
+    'Right aisle': [[629, 303], [610, 299], [589, 299], [571, 309]],
+    'Left aisle': [[629, 303], [648, 305], [657, 321], [667, 342], [673, 356]],
   },
   'sauna-via-2': {
     'Left aisle': [[681, 514], [681, 536]],
@@ -90,6 +90,20 @@ export function recommendedWalkingPath(
     }
   }
   return common;
+}
+
+export function walkingTraceWithApproach(
+  sign: RouteSelection & Pick<JunctionSign, 'arrival_point' | 'decision_point'>,
+  direction: Direction | null,
+): Path | null {
+  const trace = recommendedWalkingPath(sign, direction, 'trace');
+  if (!trace || (sign.id !== 'kauppakatu' && sign.id !== 'north-market')) return trace;
+  // These two entrances have a straight, verified approach followed by a
+  // bend. The long arrow must show the approach too, not just the onward leg.
+  const [x, y] = sign.arrival_point;
+  const [tx, ty] = trace[0];
+  return tx === sign.decision_point[0] && ty === sign.decision_point[1] && (x !== tx || y !== ty)
+    ? [sign.arrival_point, ...trace] : trace;
 }
 
 function segments(path: Path) {

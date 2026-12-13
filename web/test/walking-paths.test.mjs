@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { roadArrow } from '../src/shared/roadArrows.ts';
-import { compactWalkingPath, mapRouteArrow, recommendedWalkingPath, walkingPaths } from '../src/features/market-map/walkingPaths.ts';
+import { compactWalkingPath, mapRouteArrow, recommendedWalkingPath, walkingPaths, walkingTraceWithApproach } from '../src/features/market-map/walkingPaths.ts';
 
 const outline = JSON.parse(readFileSync(new URL('../assets/visitor-boundary.json', import.meta.url))).outline;
 
@@ -252,3 +252,32 @@ test('J08 map trace follows the curved shared aisle until it splits toward stall
   assert.ok(far.at(-1)[1] < tie.at(-1)[1], 'stall 9 curves back north');
   assert.notDeepEqual(near.at(-1), far.at(-1));
 });
+
+test('J01 hover includes the entrance and the turn even when the two forward routes tie', () => {
+  const incoming = { ...j01, arrival_point: [366, 274], decision_point: [367, 289] };
+  assert.deepEqual(walkingTraceWithApproach(incoming, '↑'), [[366, 274], [367, 289], [375, 289], [375, 357]]);
+  const stall9 = walkingTraceWithApproach({ ...incoming, recommended_branch: 0 }, '→');
+  assert.deepEqual(stall9.slice(0, 3), [[366, 274], [367, 289], [357, 291]]);
+  assert.deepEqual(stall9.at(-1), [331, 344]);
+  assert.equal(walkingTraceWithApproach(incoming, null), null);
+});
+
+test('J09 hover leads in from the north gate and follows curved paths around the stall rows', () => {
+  const j09 = {
+    id: 'north-market', branches: ['→', '←'], branch_labels: ['Right aisle', 'Left aisle'],
+    arrival_point: [629, 269], decision_point: [629, 303],
+  };
+  const west = walkingTraceWithApproach({ ...j09, recommended_branch: 0 }, '→');
+  const east = walkingTraceWithApproach({ ...j09, recommended_branch: 1 }, '←');
+  for (const path of [west, east]) {
+    assert.deepEqual(path.slice(0, 2), [[629, 269], [629, 303]]);
+    assert.ok(path[2][0] !== 629 && path.at(-1)[1] > 303);
+    assert.ok(path.every(point => containsPointInVenue(point)));
+  }
+  assert.deepEqual(west.at(-1), [571, 309]);
+  assert.deepEqual(east.at(-1), [673, 356]);
+});
+
+function containsPointInVenue(point) {
+  return inside(point, outline) && obstacles.every(stall => !inside(point, stall));
+}
