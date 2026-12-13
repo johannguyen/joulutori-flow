@@ -9,17 +9,37 @@ interface CountingArea {
   queueAisle?: [Point, Point];
 }
 
+// C1 shares these edges across its counting zones. Follow the gaps between
+// stalls instead of cutting through the stall rows or the fountain.
+const northwestToInfo: Point[] = [
+  [278, 145], [278, 183], [264, 208], [247, 234], [269, 252],
+  [253, 280], [245, 285], [237, 300], [236, 319], [244, 330], [255, 345],
+];
+const northwestToFountain: Point[] = [
+  [62, 374], [150, 374], [159, 373], [174, 351], [187, 337],
+  [210, 334], [231, 329], [255, 345],
+];
+const infoToFountain: Point[] = [[255, 345], [263, 350], [270, 372]];
+
+// Between the Raatihuone stall row and the central aisle. A5 and A6
+// use the same edge in opposite directions, so no cells overlap or go missing.
+const fountainToCentral: Point[] = [
+  [270, 372], [270, 415], [258, 455], [252, 505], [257, 538],
+  [274, 579], [264, 593], [264, 619],
+];
+const reversed = (points: Point[]) => [...points].reverse();
+
 export const areas: CountingArea[] = [
   {
     name: 'Kauppakatu and northwest stalls',
-    labelPosition: [246, 278],
-    coverage: [[62, 164], [270, 164], [270, 391], [62, 391]],
-    aisles: [[[185, 196], [204, 195]], [[212, 214], [232, 220]], [[194, 337], [263, 337]]],
+    labelPosition: [205, 279],
+    coverage: [[62, 145], ...northwestToInfo, ...reversed(northwestToFountain).slice(1)],
+    aisles: [[[185, 196], [204, 195]], [[212, 214], [232, 220]], [[193, 330], [230, 325]]],
   },
   {
     name: 'Donut cafe west and entrance aisle',
     labelPosition: [320, 261],
-    coverage: [[270, 164], [337, 164], [437, 239], [437, 372], [270, 372]],
+    coverage: [[337, 164], [437, 239], [437, 372], ...reversed(infoToFountain), ...reversed(northwestToInfo).slice(1)],
     aisles: [[[332, 275], [352, 323]], [[329, 352], [402, 352]], [[372, 358], [406, 358]]],
     queueAisle: [[352, 285], [365, 328]],
   },
@@ -38,13 +58,13 @@ export const areas: CountingArea[] = [
   {
     name: 'Fountain and Raatihuone',
     labelPosition: [161, 443],
-    coverage: [[62, 391], [270, 391], [270, 619], [62, 619]],
+    coverage: [...northwestToFountain, ...infoToFountain.slice(1, -1), ...fountainToCentral, [62, 619]],
     aisles: [[[170, 413], [170, 456]], [[182, 446], [240, 448]], [[218, 469], [250, 466]]],
   },
   {
     name: 'Central aisles and Hämeenkatu',
     labelPosition: [347, 537],
-    coverage: [[270, 372], [485, 372], [485, 619], [270, 619]],
+    coverage: [[485, 372], [485, 619], ...reversed(fountainToCentral)],
     aisles: [[[421, 384], [416, 491]], [[310, 565], [364, 553]], [[345, 577], [383, 568]]],
   },
   {
