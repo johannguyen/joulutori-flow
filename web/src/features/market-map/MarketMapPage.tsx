@@ -6,7 +6,6 @@ import { areas } from './areas';
 import { cameraLabel, cameraTotal, peoplePerMapDot } from './cameraOccupancy';
 import { VenueMap } from './VenueMap';
 import { gateApproaches } from './GateApproachLayer';
-import { junctionCode } from '../../shared/junctionCode';
 import './market-map.css';
 
 interface Props {
@@ -34,7 +33,6 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
   const cameras = stream.snapshot?.cameras ?? [];
   const counts = live?.counts ?? null;
   const queue = live?.opening_queue ?? null;
-  const queueSign = queue && live?.signs.find(sign => sign.id === queue.junction_id);
   const selected = selectedCamera === null ? null : cameras[selectedCamera];
   const peoplePerDot = peoplePerMapDot(counts);
 
@@ -48,11 +46,6 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
             {queue && (
               <p className="opening-queue" id="opening-queue">
                 <strong>Opening queue</strong> · {queue.waiting} waiting in A{queue.area + 1}
-                {queueSign && (
-                  <> · <a href={`/junction?id=${encodeURIComponent(queueSign.id)}`} target="_blank" rel="noopener">
-                    View {junctionCode(queueSign.display_id)}
-                  </a></>
-                )}
               </p>
             )}
           </div>

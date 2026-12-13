@@ -277,20 +277,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn opening_queue_diverts_j03_before_visitors_reach_the_turn() {
+    fn opening_queue_remains_visible_without_a_sign_at_the_queue() {
         for frame in 0..=30 {
             let snapshot = preview_frame(frame).unwrap();
             let queue = snapshot.opening_queue.unwrap();
-            let sign = snapshot
-                .signs
-                .iter()
-                .find(|sign| sign.id == queue.junction_id)
-                .unwrap();
             assert_eq!(queue.waiting, 12);
-            assert_eq!(sign.direction, Some("→"));
-            assert_eq!(sign.decision_point, (461, 355));
-            assert_eq!((sign.x, sign.y), (457, 375));
-            assert_eq!(sign.branch_labels, [Some("J04"), Some("J08")]);
+            assert_eq!(queue.area, 1);
+            assert!(!snapshot.signs.iter().any(|sign| sign.id == "donut-west"));
             let gate_fork = snapshot
                 .signs
                 .iter()
@@ -368,10 +361,10 @@ mod tests {
             snapshot
                 .signs
                 .iter()
-                .find(|sign| sign.id == "donut-west")
+                .find(|sign| sign.id == "north-market")
                 .unwrap()
                 .direction,
-            Some("→")
+            Some("←")
         );
         assert_eq!(processor.snapshot(now + MAX_AGE_MS + 1, 2).total, None);
 

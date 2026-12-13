@@ -23,8 +23,8 @@
   {
     "id": "southeast",
     "name": "Theatre / stage · southeast",
-    "points": [[938, 589.5], [922, 574], [899, 559], [875, 551], [854, 538], [850, 514], [850, 489], [864, 466], [885, 450]],
-    "faceId": "theatre",
-    "description": "One approach runs northwest into the stage-side open space, then skirts the theatre-side fountain on the west. It bends east into J12: north is left, and the eastward aisle is straight ahead. Other paths through the open space are possible."
+    "points": [[938, 589.5], [922, 574], [899, 559], [875, 551], [854, 538], [850, 520], [822, 519], [784, 520], [747, 518], [727, 514]],
+    "faceId": "sauna-via-2",
+    "description": "One approach leads northwest into the stage-side open space, then west toward the J11 screen. It faces visitors arriving from the east and shows left or right."
   }
 ]

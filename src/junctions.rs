@@ -30,87 +30,18 @@ struct Junction {
     primary_labels: [Option<&'static str>; 2],
 }
 
-// Interior junctions have a face on each incoming leg. The original face IDs
-// remain valid for kiosk bookmarks and the simulator.
-const JUNCTIONS: &[Junction] = &[
-    Junction {
-        display_id: 3,
-        name: "Donut cafe split",
-        position: (461, 355),
-        legs: [
-            leg("donut-west", (461, 378), (457, 375), 5),
-            leg("donut-west-via-1", (414, 355), (444, 350), 1),
-            leg("donut-west-via-2", (516, 355), (484, 349), 2),
-        ],
-        primary_labels: [Some("J04"), Some("J08")],
-    },
-    Junction {
-        display_id: 4,
-        name: "Central junction",
-        position: (414, 355),
-        legs: [
-            leg("central", (414, 385), (402, 375), 5),
-            leg("central-via-1", (374, 355), (391, 361), 1),
-            leg("central-via-2", (489, 355), (431, 362), 6),
-        ],
-        primary_labels: [None, None],
-    },
-    Junction {
-        display_id: 8,
-        name: "Donut cafe east",
-        position: (516, 378),
-        legs: [
-            leg("donut-east", (482, 378), (499, 369), 5),
-            leg("donut-east-via-1", (516, 345), (510, 357), 2),
-            leg("donut-east-via-2", (516, 414), (510, 401), 5),
-        ],
-        primary_labels: [None, None],
-    },
-    Junction {
-        display_id: 9,
-        name: "North market aisle",
-        position: (629, 303),
-        legs: [
-            leg("north-market", (629, 269), (620, 278), 2),
-            leg("north-market-via-1", (600, 303), (610, 309), 2),
-            leg("north-market-via-2", (668, 303), (652, 309), 3),
-        ],
-        primary_labels: [Some("Right aisle"), Some("Left aisle")],
-    },
-    Junction {
-        display_id: 10,
-        name: "Restaurant west",
-        position: (702, 431),
-        legs: [
-            leg("restaurant-west", (745, 431), (726, 443), 7),
-            leg("restaurant-west-via-1", (702, 378), (696, 408), 3),
-            leg("restaurant-west-via-2", (702, 474), (708, 454), 7),
-        ],
-        primary_labels: [None, None],
-    },
-    Junction {
-        display_id: 11,
-        name: "Sauna approach",
-        position: (681, 514),
-        legs: [
-            leg("sauna", (681, 478), (692, 492), 6),
-            leg("sauna-via-1", (645, 514), (658, 520), 6),
-            leg("sauna-via-2", (727, 514), (704, 508), 7),
-        ],
-        primary_labels: [None, None],
-    },
-    Junction {
-        display_id: 12,
-        name: "Theatre-side inner aisle",
-        position: (920, 450),
-        legs: [
-            leg("theatre", (885, 450), (900, 458), 7),
-            leg("theatre-via-1", (920, 409), (926, 427), 3),
-            leg("theatre-via-2", (950, 450), (939, 444), 7),
-        ],
-        primary_labels: [None, None],
-    },
-];
+// Only the marked north entrance uses separate onward camera counts.
+const NORTH_ENTRANCE: Junction = Junction {
+    display_id: 9,
+    name: "North market aisle",
+    position: (629, 303),
+    legs: [
+        leg("north-market", (629, 269), (620, 278), 2),
+        leg("north-market-via-1", (600, 303), (610, 309), 2),
+        leg("north-market-via-2", (668, 303), (652, 309), 3),
+    ],
+    primary_labels: [Some("Right aisle"), Some("Left aisle")],
+};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct SignSnapshot {
@@ -183,6 +114,15 @@ const WAYFINDING_SIGNS: &[WayfindingSign] = &[
             ("←", "Far left: stall 9"),
             ("↖", "Stall 4"),
         ],
+    },
+    WayfindingSign {
+        display_id: 11,
+        id: "sauna-via-2",
+        name: "Stage-side fork · sauna approach",
+        arrival: (727, 514),
+        mount: (704, 508),
+        decision: (681, 514),
+        routes: &[("←", "Left aisle"), ("→", "Right aisle")],
     },
     WayfindingSign {
         display_id: 13,
@@ -310,15 +250,7 @@ pub fn signs(counts: &[Option<u32>; AREAS.len()]) -> Vec<SignSnapshot> {
     WAYFINDING_SIGNS
         .iter()
         .filter_map(WayfindingSign::plate)
-        .chain(JUNCTIONS.iter().flat_map(|junction| {
-            (0..junction.legs.len())
-                .filter(move |&index| {
-                    !WAYFINDING_SIGNS
-                        .iter()
-                        .any(|sign| sign.id == junction.legs[index].id)
-                })
-                .filter_map(|index| junction.plate(index, counts))
-        }))
+        .chain(NORTH_ENTRANCE.plate(0, counts))
         .collect()
 }
 
@@ -343,35 +275,32 @@ mod tests {
     }
 
     #[test]
-    fn every_walkable_leg_has_one_unique_face_mounted_before_the_turn() {
+    fn only_the_eight_marked_approaches_publish_a_screen() {
         let plates = signs(&[None; AREAS.len()]);
-        let mut ids = std::collections::HashSet::new();
+        let mut ids = std::collections::BTreeSet::new();
         let mut mounts = std::collections::HashSet::new();
-        for junction in JUNCTIONS {
-            let at_junction: Vec<_> = plates
-                .iter()
-                .filter(|sign| sign.display_id == junction.display_id)
-                .collect();
-            assert_eq!(at_junction.len(), junction.legs.len());
-            for leg in &junction.legs {
-                let sign = at_junction.iter().find(|sign| sign.id == leg.id).unwrap();
-                assert!(ids.insert(sign.id));
-                assert!(mounts.insert((sign.x, sign.y)));
-                assert_eq!((sign.x, sign.y), leg.mount);
-                assert_eq!(sign.arrival_point, leg.endpoint);
-                assert_eq!(sign.decision_point, junction.position);
-                assert_ne!((sign.x, sign.y), sign.decision_point);
-                assert!(sign.direction.is_none());
-            }
-        }
-        for sign in plates
-            .iter()
-            .filter(|sign| [1, 2, 13, 14].contains(&sign.display_id))
-        {
+        for sign in &plates {
             assert!(ids.insert(sign.id));
             assert!(mounts.insert((sign.x, sign.y)));
+            assert!(valid_mount(
+                sign.arrival_point,
+                (sign.x, sign.y),
+                sign.decision_point
+            ));
         }
-        assert_eq!(ids.len(), plates.len());
+        assert_eq!(
+            ids.into_iter().collect::<Vec<_>>(),
+            [
+                "central",
+                "donut-east-via-2",
+                "fountain-stall-15",
+                "kauppakatu",
+                "north-market",
+                "raatihuone-entry",
+                "sauna-via-2",
+                "stall-47-fork",
+            ]
+        );
     }
 
     #[test]
@@ -408,6 +337,11 @@ mod tests {
                 &["←", "→"][..],
                 &["Turn left", "Turn right"][..],
             ),
+            (
+                "sauna-via-2",
+                &["←", "→"][..],
+                &["Left aisle", "Right aisle"][..],
+            ),
         ] {
             let sign = plates
                 .iter()
@@ -433,42 +367,33 @@ mod tests {
     }
 
     #[test]
-    fn donut_split_turns_change_for_each_approach_and_use_the_correct_counts() {
-        let mut counts = [None; AREAS.len()];
-        counts[1] = Some(80); // west
-        counts[2] = Some(20); // east
-        counts[5] = Some(10); // south
-        let faces: Vec<_> = signs(&counts)
-            .into_iter()
-            .filter(|s| s.display_id == 3)
-            .collect();
-        assert_eq!(faces[0].branches, ["←", "→"]);
-        assert_eq!(faces[0].direction, Some("→"));
-        assert_eq!(faces[1].branches, ["→", "↑"]); // arriving from west
-        assert_eq!(faces[1].direction, Some("→"));
-        assert_eq!(faces[2].branches, ["←", "↑"]); // arriving from east
-        assert_eq!(faces[2].direction, Some("←"));
-
-        counts[5] = None;
-        let faces: Vec<_> = signs(&counts)
-            .into_iter()
-            .filter(|s| s.display_id == 3)
-            .collect();
-        assert!(faces[1..].iter().all(|face| face.direction.is_none()));
-    }
-
-    #[test]
     fn north_gate_screen_shows_left_and_right_to_arriving_visitors() {
         let plates = signs(&[None; AREAS.len()]);
-        let gate = plates.iter().find(|sign| sign.id == "north-market").unwrap();
+        let gate = plates
+            .iter()
+            .find(|sign| sign.id == "north-market")
+            .unwrap();
         assert_eq!(gate.branches, ["→", "←"]);
-        assert_eq!(gate.branch_labels, [Some("Right aisle"), Some("Left aisle")]);
+        assert_eq!(
+            gate.branch_labels,
+            [Some("Right aisle"), Some("Left aisle")]
+        );
         assert_eq!(gate.direction, None);
+
+        let mut counts = [None; AREAS.len()];
+        counts[2] = Some(30); // west (right)
+        counts[3] = Some(10); // east (left)
+        assert_eq!(
+            NORTH_ENTRANCE.plate(0, &counts).unwrap().direction,
+            Some("←")
+        );
+        counts[3] = None;
+        assert_eq!(NORTH_ENTRANCE.plate(0, &counts).unwrap().direction, None);
     }
 
     #[test]
     fn invalid_mounts_and_backtracking_are_rejected() {
-        let source = &JUNCTIONS[0];
+        let source = &NORTH_ENTRANCE;
         let mut fake = Junction {
             legs: source.legs,
             ..*source

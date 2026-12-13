@@ -18,7 +18,6 @@ pub struct GateFlow {
 pub struct OpeningQueue {
     pub area: usize,
     pub waiting: u32,
-    pub junction_id: &'static str,
 }
 
 #[derive(Clone, Copy)]
@@ -261,7 +260,6 @@ impl Simulation {
         (waiting > 0).then_some(OpeningQueue {
             area: Info as usize,
             waiting,
-            junction_id: "donut-west",
         })
     }
 

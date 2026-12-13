@@ -29,7 +29,6 @@ export interface JunctionSign extends MapMarker {
 export interface OpeningQueue {
   area: number;
   waiting: number;
-  junction_id: string;
 }
 
 export interface MapSnapshot {
@@ -88,8 +87,7 @@ function isJunctionSign(value: unknown): value is JunctionSign {
 function isOpeningQueue(value: unknown): value is MapSnapshot['opening_queue'] {
   return value === null || (isObject(value)
     && isNonNegativeInteger(value.area) && value.area < AREA_COUNT
-    && isNonNegativeInteger(value.waiting) && value.waiting > 0
-    && typeof value.junction_id === 'string' && value.junction_id.length > 0);
+    && isNonNegativeInteger(value.waiting) && value.waiting > 0);
 }
 
 function isCount(value: unknown): value is number | null {
