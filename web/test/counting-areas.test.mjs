@@ -27,7 +27,7 @@ test('A1 covers the stall 1–9 aisle and does not absorb the café frontage', (
       assert.deepEqual(owners(point), [0], point.join(', '));
     }
   }
-  for (const point of [[367, 289], [392, 356], [212, 318]]) {
+  for (const point of [[410, 318], [212, 318]]) {
     assert.ok(contains(outline, point));
     assert.deepEqual(owners(point), [], point.join(', '));
   }
@@ -75,7 +75,7 @@ test('A1 reaches the stall fronts without absorbing the next aisle or junction',
     assert.ok(contains(outline, point));
     assert.deepEqual(owners(point), [0], point.join(', '));
   }
-  for (const point of [[367,289], [410,318], [405,364]]) {
+  for (const point of [[410,318], [486,309]]) {
     assert.deepEqual(owners(point), [], point.join(', '));
   }
 });
@@ -147,5 +147,33 @@ test('A7 serves the fronts of stalls 34–46 without extending into the sauna ap
   }
   for (const point of [[633, 562], [657, 562], [542, 550], [581, 573]]) {
     assert.ok(!owners(point).includes(6), `outside A7 at ${point.join(', ')}`);
+  }
+});
+
+test('A2 shares exact walkable edges with A1, A3, A5, A6 and A7', () => {
+  const edges = polygon => polygon.map((point, i) => [point, polygon[(i + 1) % polygon.length]]);
+  const cafeEdges = edges(areas[1].coverage);
+  for (const neighbor of [0, 2, 4, 5, 6]) {
+    const neighborEdges = new Set(edges(areas[neighbor].coverage).map(edge => JSON.stringify(edge)));
+    const shared = cafeEdges.filter(([a, b]) => neighborEdges.has(JSON.stringify([b, a])));
+    assert.ok(shared.length > 0, `A2 must touch A${neighbor + 1}`);
+    for (const [[ax, ay], [bx, by]] of shared) {
+      const length = Math.hypot(bx - ax, by - ay);
+      const nx = (by - ay) / length * 0.1;
+      const ny = (ax - bx) / length * 0.1;
+      for (const fraction of [0.2, 0.5, 0.8]) {
+        const x = ax + (bx - ax) * fraction;
+        const y = ay + (by - ay) * fraction;
+        const sides = [owners([x + nx, y + ny]), owners([x - nx, y - ny])];
+        assert.deepEqual(sides.sort(), [[1], [neighbor]].sort(), `A2/A${neighbor + 1} at ${x},${y}`);
+      }
+    }
+  }
+  for (const point of [[367, 289], [392, 356], [405, 364], [460, 365], [499, 354], [512, 337]]) {
+    assert.ok(contains(outline, point));
+    assert.deepEqual(owners(point), [1], point.join(', '));
+  }
+  for (const point of [[410, 318], [460, 328], [486, 309], [499, 337]]) {
+    assert.deepEqual(owners(point), [], point.join(', '));
   }
 });
