@@ -9,10 +9,9 @@ export const directionHeadings: Record<Direction, string> = {
 interface Props {
   sign?: JunctionSign;
   direction: Direction | null;
-  mapRotation?: number;
 }
 
-export function DirectionSign({ sign, direction, mapRotation }: Props) {
+export function DirectionSign({ sign, direction }: Props) {
   const first = direction && sign ? sign.branches.indexOf(direction) : -1;
   const unique = direction && sign && first >= 0 && sign.branches.lastIndexOf(direction) === first;
   // A specific route index selects its road-style glyph. A shared heading
@@ -26,8 +25,7 @@ export function DirectionSign({ sign, direction, mapRotation }: Props) {
 
   return (
     <span className="direction-signal" role="img" aria-label={description}
-      data-state={direction ? 'arrow' : 'neutral'} data-direction={direction ?? undefined}
-      style={direction && mapRotation !== undefined ? { transform: `rotate(${mapRotation}rad)` } : undefined}>
+      data-state={direction ? 'arrow' : 'neutral'} data-direction={direction ?? undefined}>
       {direction === null ? (
         <span className="signal-dot" aria-hidden="true" />
       ) : arrow ? (

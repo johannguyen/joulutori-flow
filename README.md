@@ -49,13 +49,13 @@ The standalone web app and broker listen on loopback at ports `7878` and `1883` 
    | Tinted area with a solid outline | The combined footprint assigned to that camera, clipped to the modeled visitor boundary. |
    | Dark green perimeter and green gate marks | The visitor boundary, with three solid marks for the simulation gates and a dashed mark for the north opening. |
    | Dashed border and badge such as `A1 24` | One counting area and the current number of people in it. A dash means the reading is unavailable. |
-   | Square display marker such as `J09` | The arrow shows the current recommendation in the visitor’s frame; a dot means neutral. Click to open the corresponding monitor. The separate diamond marks the turn. |
+   | Square display marker such as `J09` | The arrow follows the traced route in the map’s frame; a dot means neutral. Hover or use keyboard focus to see the route on the map, or click to open the visitor-facing monitor. The separate diamond marks the turn. |
 
 5. Toggle **Camera coverage** to hide the camera tints and their borders while keeping the visitor boundary, gates, camera pins and area counts visible. **Stop simulator** clears the area readings, resets the market total to zero, and returns all signs to neutral.
 
 Open **Junction detector and manual controls** to try the geometry fixtures, adjust the manual sign preview, or place a camera on a custom map.
 
-The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. The map and kiosk show only the eight selected incoming faces. Each incoming screen compares its separately measured route counts. If the gap from the lowest count is less than 10% of the larger count, the counts are similar (including exact ties). One clear winner gets its own arrow. Similar best routes get a shared arrow only if they start in the same direction; otherwise the sign remains neutral. Missing or stale route counts also mean neutral.
+The visitor boundary is traced from the gate marks and stall aisles on the illustrated reference map. The junction layout uses manually traced incoming aisles and onward branches. The overview arrows come from the 21 local aisle centerlines in `web/src/features/market-map/walkingPaths.ts`. The separate kiosk keeps visitor-relative arrows; for example, at J01 the route to stall 14 is right then down on the map but straight then left on the kiosk. These paths are based on the illustrated plan, not a field survey. The map and kiosk show only the eight selected incoming faces. Each incoming screen compares its separately measured route counts. If the gap from the lowest count is less than 10% of the larger count, the counts are similar (including exact ties). One clear winner gets its own arrow. Similar best routes get a shared arrow only if they start in the same direction; otherwise the sign remains neutral. Missing or stale route counts also mean neutral.
 
 ### Walking in from the four gates
 
@@ -116,7 +116,7 @@ For route recommendations, an assigned publisher includes an optional `routes` o
 | `raatihuone-entry` | `west` | Fountain side, stall 24 side |
 | `stall-47-fork` | `central` | Left, right |
 
-For example, `"routes":{"fountain-stall-15":[12,5,1]}` recommends the signed route at stall 34. With `[12,11,10]`, it shows a plain right arrow. The simulator derives these readings from the visitors in its modeled lane sections. Live mode needs a camera adapter or another authorized publisher with independently calibrated counts; the prototype does not ship with a live camera feed. These publishers are schematic assignments.
+For example, `"routes":{"fountain-stall-15":[12,5,1]}` recommends the signed route at stall 34. With `[12,11,10]`, the kiosk shows a plain right arrow and the map highlights only the common first segment. The simulator derives these readings from the visitors in its modeled lane sections. Live mode needs a camera adapter or another authorized publisher with independently calibrated counts; the prototype does not ship with a live camera feed. These publishers are schematic assignments.
 
 Publish a sample for C1 to the Docker broker. For the standalone broker, change `1884` to `1883`. Each camera must keep publishing fresh reports for the market total to remain visible.
 

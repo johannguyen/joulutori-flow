@@ -12,6 +12,7 @@ const drawings: Readonly<Record<string, Readonly<Record<string, RouteDrawing>>>>
     'Turn at stall 34': { first: '→', path: [[5, 5], [19, 5], [19, 15], [36, 15], [36, 26]] },
   },
   kauppakatu: {
+    'Stall 14': { first: '↑', path: [[37, 27], [37, 9], [9, 9]] },
     'Stall 34': { first: '↑', path: [[37, 27], [37, 9], [9, 9]] },
   },
   central: {

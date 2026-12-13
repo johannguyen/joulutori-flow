@@ -10,6 +10,7 @@ test('road-style arrows start with the listed turn and follow the planned bends'
   for (const [id, label, sequence] of [
     ['fountain-stall-15', 'Turn at stall 14', ['→', '↓']],
     ['fountain-stall-15', 'Turn at stall 34', ['→', '↓', '→', '↓']],
+    ['kauppakatu', 'Stall 14', ['↑', '←']],
     ['kauppakatu', 'Stall 34', ['↑', '←']],
     ['central', 'Stall 4', ['←', '↑']],
     ['donut-east-via-2', 'Far left: stall 9', ['←', '↑']],
@@ -24,7 +25,7 @@ test('road-style arrows start with the listed turn and follow the planned bends'
 });
 
 test('plain and unexpected routes retain their normal first-turn glyphs', () => {
-  assert.equal(roadArrow('kauppakatu', '↑', 'Stall 14'), null);
+  assert.equal(roadArrow('kauppakatu', '↑', null), null);
   assert.equal(roadArrow('fountain-stall-15', '←', 'Turn at stall 14'), null);
   assert.equal(roadArrow('sauna-via-2', '→', 'Right aisle'), null);
   assert.equal(roadArrow('central', '←', null), null);
