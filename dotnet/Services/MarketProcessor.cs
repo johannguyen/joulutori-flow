@@ -103,7 +103,7 @@ public sealed class MarketProcessor(MarketOptions options, MarketLayout layout)
     {
         if (frame > 1_800) return null;
         var demo = new CrowdSimulation();
-        demo.Advance((long)frame * CrowdSimulation.TickSeconds);
+        demo.Advance((long)frame * CrowdSimulation.MarketSecondsPerReport);
         var state = demo.Read();
         return new(0, true, false, true, false, layout.Cameras, state.Counts.Select(c => (uint?)c).ToArray(),
             state.Counts.Sum(c => (long)c), state.Flow, state.Entrances, state.Queue, layout.Signs(state.Routes));

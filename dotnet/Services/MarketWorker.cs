@@ -48,7 +48,8 @@ public sealed class MarketWorker(MapFeed feed, MarketProcessor processor, Market
                 if (capture && processor.Running && processor.Connected)
                 {
                     var seconds = clock.ElapsedMilliseconds / 1000;
-                    if (!processor.SignTest) simulation.Advance(seconds);
+                    if (!processor.SignTest)
+                        simulation.Advance(seconds / CrowdSimulation.TickSeconds * CrowdSimulation.MarketSecondsPerReport);
                     var frame = simulation.Read();
                     var routes = processor.SignTest ? CrowdSimulation.SignTest(seconds) : frame.Routes;
                     lastCapture = Math.Max(now, lastCapture + 1);

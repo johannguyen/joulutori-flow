@@ -4,7 +4,7 @@ use crate::{
     mqtt::CameraReport,
     simulator::{
         junction_test_counts, GateFlow, OpeningQueue, Simulation, JUNCTION_TEST_HOLD_SECS,
-        REPORT_INTERVAL_SECS,
+        MARKET_SECONDS_PER_REPORT, REPORT_INTERVAL_SECS,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -42,7 +42,7 @@ pub fn preview_frame(frame: u64) -> Option<MapSnapshot> {
         return None;
     }
     let mut simulation = Simulation::default();
-    simulation.advance_to(seconds);
+    simulation.advance_to(frame * MARKET_SECONDS_PER_REPORT);
     let mut snapshot = Processor::new(true).snapshot(now_ms(), 0);
     snapshot.running = true;
     snapshot.counts = simulation.counts().map(Some);
@@ -284,7 +284,9 @@ impl Processor {
                     let now = now_ms();
                     if self.started_at.is_some() && self.mqtt_connected {
                         let seconds = simulation_clock.elapsed().as_secs();
-                        if !self.junction_test { simulation.advance_to(seconds); }
+                        if !self.junction_test {
+                            simulation.advance_to((seconds / REPORT_INTERVAL_SECS) * MARKET_SECONDS_PER_REPORT);
+                        }
                         last_capture = now.max(last_capture + 1);
                         self.pending_frame = Some(PendingFrame {
                             captured_at: last_capture,
@@ -403,7 +405,7 @@ mod tests {
         assert_eq!(start.gate_flow, Some(GateFlow::default()));
         assert_eq!(start.opening_queue, None);
 
-        let early = preview_frame(4).unwrap(); // Eight seconds after Start.
+        let early = preview_frame(1).unwrap(); // Ten simulated seconds after Start.
         assert_eq!(early.entrance_counts.unwrap().map(Some), early.counts);
         assert!(early.total.unwrap() > 0);
         assert_eq!(early.counts[1], Some(0));
@@ -417,12 +419,12 @@ mod tests {
 
     #[test]
     fn cafe_queue_is_visible_only_after_arrivals_reach_the_cafe() {
-        assert_eq!(preview_frame(10).unwrap().opening_queue, None);
-        let snapshot = preview_frame(11).unwrap();
+        assert_eq!(preview_frame(2).unwrap().opening_queue, None);
+        let snapshot = preview_frame(3).unwrap();
         let queue = snapshot.opening_queue.unwrap();
-        assert_eq!(queue.waiting, 1);
+        assert_eq!(queue.waiting, 2);
         assert_eq!(queue.area, 1);
-        assert_eq!(snapshot.counts[1], Some(1));
+        assert_eq!(snapshot.counts[1], Some(2));
         assert!(!snapshot.signs.iter().any(|sign| sign.id == "donut-west"));
     }
 

@@ -23,7 +23,7 @@ function cameraStatus(stream: MapStreamState) {
   if (snapshot.junction_test) return 'Testing all signs · cycling through routes and neutral dots';
   if (snapshot.simulator && !snapshot.running) return 'Ready to run the simulator.';
   if (snapshot.total === null) return 'Waiting for a fresh occupancy report from every camera…';
-  return snapshot.simulator ? 'Simulator running' : 'Live';
+  return snapshot.simulator ? 'Simulator running · 5× playback' : 'Live';
 }
 
 export function MarketMapPage({ stream, sendCommand }: Props) {
