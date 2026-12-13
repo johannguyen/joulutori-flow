@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DirectionSign } from '../../shared/DirectionSign';
+import { DirectionSign, directionHeadings } from '../../shared/DirectionSign';
 import { arrivalSide, groupSigns } from '../../shared/signApproaches';
 import type { Camera, JunctionSign, OpeningQueue } from '../../live-map/protocol';
 import { junctionCode } from '../../shared/junctionCode';
@@ -89,7 +89,9 @@ export function VenueMap({
           const dx = decision_point[0] - ax;
           const dy = decision_point[1] - ay;
           const heading = Math.atan2(dy, dx);
-          const label = `${code} · ${name} · from ${arrivalSide(sign)} · preview sign`;
+          const recommended = connected ? direction : null;
+          const state = recommended ? directionHeadings[recommended] : 'neutral';
+          const label = `${code} · ${name} · from ${arrivalSide(sign)} · ${state} · preview sign`;
           return (
             <div key={id}>
               <span className="junction-approach-line" aria-hidden="true" style={{
@@ -98,14 +100,12 @@ export function VenueMap({
                 transform: `rotate(${heading}rad)`,
               }} />
               <button type="button" className="junction-marker" data-junction-marker={id} style={mapPoint(x, y)}
-                data-directed={connected && direction !== null} data-gate-face={gateApproach?.faceId === id}
+                data-directed={recommended !== null} data-gate-face={gateApproach?.faceId === id}
                 aria-label={label} title={label} aria-pressed={selectedSign?.id === id}
                 onClick={() => setSelectedSignId(selectedSign?.id === id ? null : id)}>
-                <svg className="junction-face" viewBox="-12 -12 24 24" aria-hidden="true"
-                  style={{ transform: `rotate(${heading}rad)` }}>
-                  <rect x="-3" y="-8" width="6" height="16" rx="1.5" />
-                  <path d="M -10 -3 L -7 0 L -10 3" />
-                </svg>
+                <span aria-hidden="true" className={recommended ? 'junction-marker-arrow' : 'junction-marker-dot'}>
+                  {recommended}
+                </span>
               </button>
             </div>
           );

@@ -1,7 +1,7 @@
 import type { Direction } from '../live-map/protocol';
 import { roadArrow } from './roadArrows';
 
-const headings: Record<Direction, string> = {
+export const directionHeadings: Record<Direction, string> = {
   '←': 'left', '→': 'right', '↑': 'straight ahead', '↓': 'back',
   '↖': 'ahead left', '↗': 'ahead right', '↙': 'sharp left', '↘': 'sharp right',
 };
@@ -18,9 +18,9 @@ interface Props {
 export function DirectionSign({ className, junctionId, branches, labels, direction, name }: Props) {
   const listLayout = branches.length > 2 || new Set(branches).size !== branches.length;
   const choices = branches.map((branch, index) => labels[index]
-    ? `${labels[index]}: ${headings[branch]}` : headings[branch]).join('; ');
+    ? `${labels[index]}: ${directionHeadings[branch]}` : directionHeadings[branch]).join('; ');
   const suggestion = direction
-    ? `Quieter aisle: ${labels[branches.indexOf(direction)] ?? headings[direction]}`
+    ? `Quieter aisle: ${labels[branches.indexOf(direction)] ?? directionHeadings[direction]}`
     : 'No quieter aisle indicated';
   const label = branches.length ? `Available directions ${choices}. ${suggestion}` : 'Waiting for directions';
   const accessibleName = name ? `${name}, ${label}` : label;

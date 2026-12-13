@@ -76,18 +76,15 @@
   .camera-location[data-camera="2"] .camera-pin { left: calc(100% + 1px + var(--pin-offset)); }
 }
 .junction-marker {
-  display: grid; place-items: center; width: clamp(10px, 1.65cqw, 22px); aspect-ratio: 1;
-  border: 0; background: transparent; padding: 0; margin: 0; cursor: pointer;
-  pointer-events: auto; text-decoration: none; isolation: isolate;
+  display: grid; place-items: center; width: clamp(15px, 2.2cqw, 26px); aspect-ratio: 1;
+  box-sizing: border-box; border: 1px solid #15241d; border-radius: 2px;
+  background: #fff3d4; color: #15241d; padding: 0; margin: 0; cursor: pointer;
+  pointer-events: auto; box-shadow: 0 0 0 1px #fff3d4; z-index: 1;
+  font: 800 clamp(12px, 1.8cqw, 21px)/1 system-ui, sans-serif;
 }
-.junction-marker:focus-visible { outline: 2px solid #fff4bc; border-radius: 4px; }
-.junction-face { overflow: visible; width: 100%; color: #fff3d4; }
-.junction-face rect { fill: currentColor; stroke: #15241d; stroke-width: 1.5; }
-.junction-face path {
-  stroke: #15241d; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none;
-  paint-order: stroke; filter: drop-shadow(0 0 1px #fff3d4);
-}
-.junction-marker[data-directed="true"] .junction-face { color: #c9fd9d; }
+.junction-marker:focus-visible { outline: 2px solid #fff4bc; }
+.junction-marker[data-directed="true"] { background: #c9fd9d; }
+.junction-marker-dot { width: .32em; aspect-ratio: 1; border-radius: 50%; background: currentColor; }
 .person {
   width: clamp(2px, .42cqw, 5px); aspect-ratio: 1; border-radius: 50%;
   background: #9c2926; box-shadow: 0 0 0 1px #fff3ccbd;
