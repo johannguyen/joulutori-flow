@@ -75,7 +75,7 @@ const JUNCTIONS: &[Junction] = &[
             leg("north-market-via-1", (600, 303), (610, 309), 2),
             leg("north-market-via-2", (668, 303), (652, 309), 3),
         ],
-        primary_labels: [None, None],
+        primary_labels: [Some("Right aisle"), Some("Left aisle")],
     },
     Junction {
         display_id: 10,
@@ -455,6 +455,15 @@ mod tests {
             .filter(|s| s.display_id == 3)
             .collect();
         assert!(faces[1..].iter().all(|face| face.direction.is_none()));
+    }
+
+    #[test]
+    fn north_gate_screen_shows_left_and_right_to_arriving_visitors() {
+        let plates = signs(&[None; AREAS.len()]);
+        let gate = plates.iter().find(|sign| sign.id == "north-market").unwrap();
+        assert_eq!(gate.branches, ["→", "←"]);
+        assert_eq!(gate.branch_labels, [Some("Right aisle"), Some("Left aisle")]);
+        assert_eq!(gate.direction, None);
     }
 
     #[test]

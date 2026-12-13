@@ -11,7 +11,7 @@
     "name": "North opening",
     "points": [[631.5, 252], [631, 260], [629, 269]],
     "faceId": "north-market",
-    "description": "Walk south from the opening near stall 55 into the north market aisle. J09 faces the incoming walkers: east is on their left, west is on their right. This mapped opening does not generate simulated visitors."
+    "description": "Walk south from the opening near stall 55 into the north market aisle. The incoming J09 screen shows Left aisle (east) and Right aisle (west). This mapped opening does not generate simulated visitors."
   },
   {
     "id": "raatihuone",
