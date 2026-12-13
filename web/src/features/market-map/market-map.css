@@ -104,7 +104,6 @@
 .map-legend { margin: 0; padding: 0; list-style: none; color: #d7e4d7; font-size: .74rem; }
 .map-legend li { display: flex; align-items: center; gap: 5px; }
 .legend-symbol { display: grid; place-items: center; width: 17px; height: 17px; font-size: .7rem; font-weight: 700; }
-.legend-sign { background: #c9fd9d; border: 1px solid #b6f187; border-radius: 3px; color: #15241d; }
 .legend-camera { background: #194f44; border: 1px solid #cef0ce; border-radius: 3px; }
 .legend-line { width: 16px; height: 0; border-top: 2px solid #d7e4d7; }
 .legend-line-dashed { border-top: 1px dashed #d7e4d7; }
@@ -137,19 +136,7 @@
   --camera-accent: #f5b5af; --camera-surface: #713e3e;
   --coverage-color: #f5b5af80; --coverage-selected: #f5b5afbf;
 }
-.coverage-summary, .camera-detail {
+.camera-detail {
   width: 100%; margin: -4px 0 0; font-size: .75rem; color: #afc5b7;
 }
 .camera-detail ul { margin: 4px 0 0; padding-left: 1.15rem; }
-
-
-.gate-approach-layer {
-  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-}
-.gate-approach-layer polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.gate-approach-halo { stroke: #fff3d4; stroke-width: 7; }
-.gate-approach-path { stroke: #00785a; stroke-width: 3.5; }
-.junction-marker[data-gate-face="true"] { outline: 2px solid #00785a; border-radius: 4px; }
-.gate-approach-control { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; font-size: .79rem; }
-.gate-approach-control select { background: #22372c; color: #f5f4e8; border: 1px solid #596e60; border-radius: 6px; padding: .3rem; }
-.gate-approach-summary { width: 100%; margin: 0; font-size: .84rem; line-height: 1.4; color: #d7e4d7; }

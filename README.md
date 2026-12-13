@@ -59,7 +59,7 @@ The visitor boundary is traced from the gate marks and stall aisles on the illus
 
 ### Walking in from the four gates
 
-Use **Walking approach** on the main map to trace an inward route and highlight the matching sign face when there is one. These lines are interpretations of the illustrated map, not live routing or measured pedestrian trajectories.
+These entrance paths explain which way each screen faces. They are interpretations of the illustrated map, not live routing or measured pedestrian trajectories.
 
 | Entrance | Inward walking approach | First mapped display |
 | --- | --- | --- |
