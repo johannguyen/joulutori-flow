@@ -17,7 +17,7 @@ COPY web/index.html ./web/index.html
 COPY web/assets ./web/assets
 RUN dotnet publish dotnet/JoulutoriFlow.csproj -c Release --no-restore -o /publish
 
-FROM nginx:1.28-alpine AS comparison
+FROM nginx:1.30.9-alpine AS comparison
 COPY infra/nginx-compare.conf /etc/nginx/conf.d/default.conf
 COPY --from=frontend /build/web/dist /usr/share/nginx/html/assets/
 COPY web/assets/joulutori-2026.webp /usr/share/nginx/html/assets/
