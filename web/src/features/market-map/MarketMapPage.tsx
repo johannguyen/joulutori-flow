@@ -1,12 +1,12 @@
-import { useCallback, useRef, useState } from 'react';
+import { useMarketMapController } from './useMarketMapController';
+import { cameraStatus, marketMapModel } from './marketMapModel';
 import { PrototypeTools } from '../prototype-tools/PrototypeTools';
 import type { MapStreamState } from '../../live-map/mapStream';
 import type { SimulatorCommand } from '../../live-map/protocol';
-import { areas, cameraForMap } from './areas';
-import { cameraLabel, cameraTotal, crowdShareLegend, peoplePerMapDot } from './cameraOccupancy';
+import { areas } from './areas';
+import { cameraLabel, cameraTotal, crowdShareLegend } from './cameraOccupancy';
 import { VenueMap } from './VenueMap';
 import { MonitorPreview } from '../monitor-preview/MonitorPreview';
-import type { PreviewSelection } from '../monitor-preview/MonitorPreview';
 import './market-map.css';
 
 interface Props {
@@ -14,34 +14,9 @@ interface Props {
   sendCommand: (command: SimulatorCommand) => void;
 }
 
-function cameraStatus(stream: MapStreamState) {
-  if (stream.status === 'connecting') return 'Connecting to the map…';
-  if (stream.status === 'reconnecting') return 'Reconnecting to the map…';
-  const snapshot = stream.snapshot;
-  if (!snapshot) return 'Waiting for map data…';
-  if (!snapshot.mqtt_connected) return 'Waiting for the MQTT broker…';
-  if (snapshot.junction_test) return 'Testing all signs · cycling through routes and neutral dots';
-  if (snapshot.simulator && !snapshot.running) return 'Ready to run the simulator.';
-  if (snapshot.total === null) return 'Waiting for a fresh occupancy report from every camera…';
-  return snapshot.simulator ? 'Simulator running · 5× playback' : 'Live';
-}
-
 export function MarketMapPage({ stream, sendCommand }: Props) {
-  const [showCoverage, setShowCoverage] = useState(true);
-  const [selectedCamera, setSelectedCamera] = useState<number | null>(null);
-  const [preview, setPreview] = useState<PreviewSelection | null>(null);
-  const previewTrigger = useRef<HTMLButtonElement | null>(null);
-  const closePreview = useCallback(() => {
-    setPreview(null);
-    previewTrigger.current?.focus({ preventScroll: true });
-    previewTrigger.current = null;
-  }, []);
-  const live = stream.status === 'connected' ? stream.snapshot : null;
-  const cameras = stream.snapshot?.cameras.map(cameraForMap) ?? [];
-  const counts = live?.counts ?? null;
-  const queue = live?.opening_queue ?? null;
-  const selected = selectedCamera === null ? null : cameras[selectedCamera];
-  const peoplePerDot = peoplePerMapDot(counts);
+  const { showCoverage, toggleCoverage, selectedCamera, selectCamera, preview, openPreview, closePreview } = useMarketMapController();
+  const { live, cameras, counts, queue, selected, peoplePerDot } = marketMapModel(stream, selectedCamera);
 
   return (
     <>
@@ -67,12 +42,9 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
           total={live?.total ?? null}
           showCoverage={showCoverage}
           selectedCamera={selectedCamera}
-          onCameraSelect={index => setSelectedCamera(current => current === index ? null : index)}
+          onCameraSelect={selectCamera}
           previewId={preview?.id ?? null}
-          onPreview={(sign, trigger) => {
-            previewTrigger.current = trigger;
-            setPreview({ id: sign.id, display_id: sign.display_id, name: sign.name });
-          }}
+          onPreview={openPreview}
         />
         <div className="sim-controls">
           <div className="sim-actions">
@@ -88,7 +60,7 @@ export function MarketMapPage({ stream, sendCommand }: Props) {
               </button>
             )}
             <button type="button" aria-controls="coverage" aria-pressed={showCoverage}
-              onClick={() => setShowCoverage(visible => !visible)}>
+              onClick={toggleCoverage}>
               Camera coverage
             </button>
             <a href="/junction" target="_blank" rel="noopener">Open junction display</a>
