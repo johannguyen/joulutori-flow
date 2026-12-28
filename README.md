@@ -198,3 +198,7 @@ frontend, then run `dotnet run --project dotnet/JoulutoriFlow.csproj`; the stand
 default is port 7879 and MQTT port 1883. Set `MQTT_PORT=1884` if using the Compose
 broker from the host. Run `node scripts/backend-parity.mjs` with both backends
 up in comparison mode to check their public contracts and simulator behavior.
+
+## SDLC and manual release
+
+See [the manual local release runbook](docs/manual-local-release.md) for CI, approval, and deployment. Nothing deploys automatically.
